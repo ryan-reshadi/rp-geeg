@@ -107,6 +107,16 @@ func _build_body() -> void:
 	body_mesh.add_child(trim)
 
 	for side in [-1.0, 1.0]:
+		var leg := MeshInstance3D.new()
+		var leg_mesh := CylinderMesh.new()
+		leg_mesh.top_radius = 0.1 * body_scale
+		leg_mesh.bottom_radius = 0.085 * body_scale
+		leg_mesh.height = 0.46 * body_scale
+		leg.mesh = leg_mesh
+		leg.material_override = Palette.toon(definition.body_color.darkened(0.15))
+		leg.position = Vector3(0.15 * body_scale * side, 0.23 * body_scale, 0)
+		body_mesh.add_child(leg)
+
 		var arm := MeshInstance3D.new()
 		var arm_mesh := CylinderMesh.new()
 		arm_mesh.top_radius = 0.08 * body_scale
@@ -129,16 +139,17 @@ func _build_body() -> void:
 		body_mesh.add_child(weapon)
 
 	if definition.shield > 0.0:
+		# A ring at the feet, not a bubble: the shell must never hide the body it protects.
 		shield_mesh = MeshInstance3D.new()
-		var shield := SphereMesh.new()
-		shield.radius = 1.05 * body_scale
-		shield.height = 2.1 * body_scale
-		shield.radial_segments = 16
-		shield.rings = 8
+		var shield := TorusMesh.new()
+		shield.inner_radius = 0.75 * body_scale
+		shield.outer_radius = 1.0 * body_scale
+		shield.rings = 24
+		shield.ring_segments = 8
 		shield_mesh.mesh = shield
-		shield_mesh.material_override = Palette.emissive(definition.accent_color, 0.8)
-		shield_mesh.position = Vector3(0, 1.0 * body_scale, 0)
-		shield_mesh.transparency = 0.55
+		shield_mesh.material_override = Palette.emissive(definition.accent_color, 1.2)
+		shield_mesh.position = Vector3(0, 0.14, 0)
+		shield_mesh.transparency = 0.35
 		body_mesh.add_child(shield_mesh)
 
 
@@ -269,7 +280,7 @@ func _process(_delta: float) -> void:
 	if shield_mesh != null and health != null:
 		shield_mesh.visible = health.shield > 0.0
 		if health.shield > 0.0:
-			shield_mesh.transparency = 0.55 + sin(Time.get_ticks_msec() / 260.0) * 0.08
+			shield_mesh.transparency = 0.35 + sin(Time.get_ticks_msec() / 260.0) * 0.08
 
 
 func engine_every_other_frame() -> bool:

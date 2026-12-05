@@ -59,6 +59,7 @@ var speed_bonus := 0.0
 var last_hit_heavy := false
 var torso_mesh_instance: MeshInstance3D = null
 var shoulders_mesh: MeshInstance3D = null
+var fp_pivot: Node3D = null
 
 
 func _ready() -> void:
@@ -102,7 +103,8 @@ func _ready() -> void:
 	health.healed.connect(_on_healed)
 
 	refresh_stats()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not GameState.ui_open else Input.MOUSE_MODE_VISIBLE
+	if GameState.wants_mouse_capture():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not GameState.ui_open else Input.MOUSE_MODE_VISIBLE
 
 
 # --- setup ---------------------------------------------------------------------
@@ -166,9 +168,9 @@ func _build_model() -> void:
 
 	shoulders_mesh = MeshInstance3D.new()
 	var shoulder_mesh := BoxMesh.new()
-	shoulder_mesh.size = Vector3(0.76, 0.16, 0.34)
+	shoulder_mesh.size = Vector3(0.68, 0.12, 0.3)
 	shoulders_mesh.mesh = shoulder_mesh
-	shoulders_mesh.material_override = Palette.toon(trim_color, 0.4)
+	shoulders_mesh.material_override = Palette.toon(trim_color, 0.18)
 	shoulders_mesh.position = Vector3(0, 1.47, 0)
 	model.add_child(shoulders_mesh)
 
@@ -184,6 +186,14 @@ func _build_camera() -> void:
 	camera_rig.name = "CameraRig"
 	camera_rig.position = Vector3(0, 1.58, 0)
 	add_child(camera_rig)
+
+	# The body is hidden in first person, so the weapon needs its own camera-side mount.
+	fp_pivot = Node3D.new()
+	fp_pivot.name = "FirstPersonWeapon"
+	fp_pivot.position = Vector3(0.44, -0.5, -1.05)
+	fp_pivot.rotation = Vector3(0.05, -0.4, 0.9)
+	fp_pivot.scale = Vector3.ONE * 0.3
+	camera_rig.camera.add_child(fp_pivot)
 
 
 func refresh_stats() -> void:
@@ -228,6 +238,9 @@ func rebuild_weapon_mesh() -> void:
 		return
 	for child in weapon_pivot.get_children():
 		child.queue_free()
+	if fp_pivot != null:
+		for child in fp_pivot.get_children():
+			child.queue_free()
 	var item := profile.inventory.equipped_in("primary")
 	if item == null:
 		return
@@ -238,12 +251,16 @@ func rebuild_weapon_mesh() -> void:
 	if element == Elements.NONE and subclass != null:
 		element = subclass.element
 	weapon_pivot.add_child(WeaponMesh.build(definition.model_kind, Elements.color_of(element)))
+	if fp_pivot != null:
+		fp_pivot.add_child(WeaponMesh.build(definition.model_kind, Elements.color_of(element)))
 
 
 func _apply_view_visibility() -> void:
 	if model == null:
 		return
-	model.visible = not first_person
+	model.visible = not first_person and not camera_rig.is_too_close()
+	if fp_pivot != null:
+		fp_pivot.visible = first_person
 
 
 func set_spawn_point(point: Vector3) -> void:
@@ -455,10 +472,7 @@ func _tick_timers(delta: float) -> void:
 			dash_charges = mini(dash_charges + 1, dash_max)
 	else:
 		_dash_recharge = 0.0
-	if stealth > 0.0:
-		model.visible = false
-	elif not first_person:
-		model.visible = true
+	model.visible = stealth <= 0.0 and not first_person and not camera_rig.is_too_close()
 
 
 func _handle_lock_camera(delta: float) -> void:
@@ -531,12 +545,10 @@ func _post_move(delta: float) -> void:
 			EventBus.notify.emit("Mantle")
 
 
-func _update_camera(delta: float) -> void:
+func _update_camera(_delta: float) -> void:
+	# The rig owns its distance; forcing it here fought set_first_person and made the
+	# camera stay in third person.
 	camera_rig.set_pitch(pitch)
-	if first_person:
-		camera_rig.spring.spring_length = 0.05
-	else:
-		camera_rig.spring.spring_length = 4.2
 
 
 func _passive_regen(delta: float) -> void:
@@ -591,9 +603,10 @@ func _respawn() -> void:
 	global_position = spawn_point
 	velocity = Vector3.ZERO
 	is_dead = false
-	model.visible = not first_person
+	_apply_view_visibility()
 	i_frames = 1.2
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not GameState.ui_open else Input.MOUSE_MODE_VISIBLE
+	if GameState.wants_mouse_capture():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not GameState.ui_open else Input.MOUSE_MODE_VISIBLE
 	EventBus.player_respawned.emit()
 	respawned.emit()
 

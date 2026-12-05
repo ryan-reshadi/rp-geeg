@@ -10,8 +10,8 @@ static func build(kind: String, accent: Color) -> Node3D:
 	root.name = "WeaponMesh"
 	match kind:
 		"staff":
-			_add(root, _cylinder(0.045, 0.045, 1.9), Vector3(0, 0, 0), Vector3(0, 0, 0), Palette.STEEL_DARK)
-			_add(root, _sphere(0.13), Vector3(0, 0.98, 0), Vector3.ZERO, accent, 2.5)
+			_add(root, _cylinder(0.04, 0.04, 1.5), Vector3(0, 0.05, 0), Vector3.ZERO, Palette.STEEL_DARK)
+			_add(root, _sphere(0.085), Vector3(0, 0.82, 0), Vector3.ZERO, accent, 1.6)
 		"scepter":
 			_add(root, _cylinder(0.03, 0.03, 1.1), Vector3.ZERO, Vector3.ZERO, Palette.STEEL)
 			_add(root, _box(Vector3(0.16, 0.22, 0.1)), Vector3(0, 0.62, 0), Vector3.ZERO, accent, 1.8)
@@ -24,7 +24,7 @@ static func build(kind: String, accent: Color) -> Node3D:
 			_add(root, _cylinder(0.035, 0.035, 1.5), Vector3.ZERO, Vector3.ZERO, Palette.STEEL_DARK)
 			_add(root, _box(Vector3(0.07, 0.07, 0.5)), Vector3(0, 0.9, 0), Vector3.ZERO, Palette.STEEL)
 		"greatsword":
-			_add(root, _box(Vector3(0.1, 1.5, 0.03)), Vector3(0, 0.85, 0), Vector3.ZERO, Palette.STEEL)
+			_add(root, _box(Vector3(0.1, 1.25, 0.03)), Vector3(0, 0.72, 0), Vector3.ZERO, Palette.STEEL)
 			_add(root, _box(Vector3(0.42, 0.07, 0.09)), Vector3(0, 0.12, 0), Vector3.ZERO, Palette.GOLD)
 			_add(root, _cylinder(0.045, 0.045, 0.3), Vector3(0, -0.05, 0), Vector3.ZERO, Palette.STONE_DARK)
 		"maul":
@@ -46,8 +46,8 @@ static func build(kind: String, accent: Color) -> Node3D:
 			_add(root, _box(Vector3(0.045, 1.15, 0.02)), Vector3(0, 0.6, 0), Vector3(0, 0, 0.04), Palette.STEEL)
 			_add(root, _cylinder(0.02, 0.02, 0.22), Vector3(0, -0.02, 0), Vector3(PI * 0.5, 0, 0), Palette.STONE_DARK)
 		"spear":
-			_add(root, _cylinder(0.035, 0.035, 1.9), Vector3.ZERO, Vector3.ZERO, Palette.STONE_DARK)
-			_add(root, _cone(0.09, 0.34), Vector3(0, 1.05, 0), Vector3.ZERO, accent, 1.0)
+			_add(root, _cylinder(0.03, 0.03, 1.55), Vector3(0, 0.05, 0), Vector3.ZERO, Palette.STONE_DARK)
+			_add(root, _cone(0.075, 0.28), Vector3(0, 0.9, 0), Vector3.ZERO, accent, 1.0)
 		"knives":
 			for index in range(3):
 				_add(root, _box(Vector3(0.03, 0.22, 0.01)), Vector3(-0.09 + index * 0.09, 0.1, 0), Vector3(0, 0, 0.2), Palette.STEEL)

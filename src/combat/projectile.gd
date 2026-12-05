@@ -54,7 +54,9 @@ func _on_body_entered(body: Node3D) -> void:
 	if not hostile and body.is_in_group("player"):
 		return
 	if body.has_method("take_damage"):
-		var source := shooter if shooter is Node else null
+		var source: Node = null
+		if is_instance_valid(shooter):
+			source = shooter
 		body.call("take_damage", DamageInfo.make(damage, element, source, "projectile"))
 	VFX.burst(get_parent(), global_position, Elements.color_of(element), 0.9)
 	queue_free()

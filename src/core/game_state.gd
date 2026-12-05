@@ -97,5 +97,11 @@ func settings() -> Dictionary:
 	return profile.settings if profile != null else {}
 
 
+## Capture is disabled when the game is driven by an automated render pass, so the
+## harness never steals the mouse from whoever is using the machine.
+func wants_mouse_capture() -> bool:
+	return not OS.get_cmdline_user_args().has("--no-mouse-capture")
+
+
 func save_position() -> void:
 	SaveSystem.save_game()

@@ -19,7 +19,7 @@ func _ready() -> void:
 	spring = SpringArm3D.new()
 	spring.name = "SpringArm"
 	spring.spring_length = 4.2
-	spring.margin = 0.2
+	spring.margin = 0.3
 	spring.collision_mask = 1
 	spring.position = Vector3(0.0, 0.1, 0.0)
 	add_child(spring)
@@ -55,6 +55,16 @@ func toggle_view() -> void:
 
 func set_pitch(pitch: float) -> void:
 	rotation.x = pitch
+
+
+## True when the spring arm has been pushed onto the body, so the model must be hidden
+## instead of filling the frame with the back of a head.
+func is_too_close() -> bool:
+	if first_person:
+		return true
+	if camera == null:
+		return false
+	return camera.global_position.distance_to(global_position) < 1.05
 
 
 func kick(amount: float) -> void:

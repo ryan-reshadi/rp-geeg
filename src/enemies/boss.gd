@@ -48,6 +48,7 @@ func _enter_phase_two() -> void:
 		add.global_position = global_position + Vector3(cos(angle), 0.0, sin(angle)) * 4.0 + Vector3(0, 0.4, 0)
 	if definition.shield > 0.0:
 		health.add_shield(definition.shield * 0.6, definition.shield_element)
+	EventBus.boss_health_changed.emit(health.current, health.max_health, phase)
 
 
 func _perform_attack() -> void:
