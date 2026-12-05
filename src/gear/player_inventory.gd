@@ -38,15 +38,19 @@ func equipped_in(slot: String) -> ItemInstance:
 	return equipped.get(slot, null) as ItemInstance
 
 
-func equip(item: ItemInstance) -> void:
+## Returns false when the item belongs to another class or the slot is unknown.
+func equip(item: ItemInstance, class_id: String = "") -> bool:
 	if item == null:
-		return
+		return false
+	if class_id != "" and item.class_id() != "" and item.class_id() != class_id:
+		return false
 	var slot := item.slot()
 	if not equipped.has(slot):
-		return
+		return false
 	equipped[slot] = item
 	if item not in items:
 		items.append(item)
+	return true
 
 
 func unequip(slot: String) -> void:
@@ -75,6 +79,12 @@ func power_level() -> float:
 	for value in values:
 		total += value
 	return total / float(values.size())
+
+
+func can_equip(item: ItemInstance, class_id: String) -> bool:
+	if item == null:
+		return false
+	return item.class_id() == "" or item.class_id() == class_id
 
 
 func best_item_for(slot: String, class_id: String) -> ItemInstance:

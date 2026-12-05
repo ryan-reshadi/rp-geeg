@@ -45,8 +45,11 @@ func ready_for(key: String) -> bool:
 func add_energy(kind: String, fraction: float) -> void:
 	if not cooldowns.has(kind) or fraction <= 0.0:
 		return
+	var energy := fraction
+	if player != null and player.stats != null:
+		energy *= player.stats.ability_energy_mult()
 	var total := maxf(float(totals[kind]), 0.1)
-	cooldowns[kind] = maxf(float(cooldowns[kind]) - total * fraction, 0.0)
+	cooldowns[kind] = maxf(float(cooldowns[kind]) - total * energy, 0.0)
 	EventBus.cooldown_changed.emit(kind, float(cooldowns[kind]), total)
 
 

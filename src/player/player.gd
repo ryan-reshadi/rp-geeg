@@ -639,7 +639,7 @@ func add_super(amount: float) -> void:
 	if is_dead or amount <= 0.0:
 		return
 	var before := super_meter
-	super_meter = clampf(super_meter + amount * stats.super_gain_mult(), 0.0, 100.0)
+	super_meter = clampf(super_meter + amount * stats.super_gain_mult() * stats.ability_energy_mult(), 0.0, 100.0)
 	EventBus.super_gained.emit(super_meter)
 	if before < 100.0 and super_meter >= 100.0:
 		EventBus.notify.emit("Super ready")

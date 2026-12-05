@@ -32,6 +32,20 @@ var settings := {
 }
 
 
+func can_equip(item: ItemInstance) -> bool:
+	return inventory.can_equip(item, class_id)
+
+
+## Equipping through the profile enforces class restrictions in one place.
+func equip_item(item: ItemInstance) -> bool:
+	if not can_equip(item):
+		return false
+	if not inventory.equip(item, class_id):
+		return false
+	ensure_valid()
+	return true
+
+
 func subclass_def() -> SubclassDef:
 	return ContentDB.get_subclass(subclass_id)
 
