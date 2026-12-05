@@ -1,0 +1,128 @@
+class_name PlayerProfile
+extends RefCounted
+
+## Everything the player owns and has chosen. Serialized by SaveSystem with a schema
+## version so older saves migrate instead of being thrown away.
+
+const SCHEMA_VERSION := 2
+
+var class_id := "mage"
+var subclass_id := "mage_fire"
+var aspects: Array[String] = []
+var fragments: Array[String] = []
+var level := 1
+var xp := 0
+var shards := 250
+var power_hint := 1
+var inventory := PlayerInventory.new()
+var settings := {
+	"fov": 82.0,
+	"mouse_sensitivity": 0.0022,
+	"invert_y": false,
+	"camera_default_first_person": false,
+	"screen_shake": true,
+	"damage_numbers": true,
+	"master_volume": 0.8,
+}
+
+
+func subclass_def() -> SubclassDef:
+	return ContentDB.get_subclass(subclass_id)
+
+
+func class_def() -> ClassDef:
+	return ContentDB.get_class_def(class_id)
+
+
+func power_level() -> float:
+	return inventory.power_level()
+
+
+func xp_to_next() -> int:
+	return 120 + level * 90
+
+
+func add_xp(amount: int) -> int:
+	xp += maxi(amount, 0)
+	var levels := 0
+	while xp >= xp_to_next():
+		xp -= xp_to_next()
+		level += 1
+		levels += 1
+	return levels
+
+
+func ensure_valid() -> void:
+	var class_def_value := ContentDB.get_class_def(class_id)
+	if class_def_value == null:
+		class_id = "mage"
+	var subclass := ContentDB.get_subclass(subclass_id)
+	if subclass == null or subclass.class_id != class_id:
+		subclass_id = class_id + "_fire"
+		subclass = ContentDB.get_subclass(subclass_id)
+	if subclass != null:
+		var aspect_ids: Array[String] = []
+		for aspect in subclass.aspects:
+			aspect_ids.append(aspect.id)
+		aspects = _sanitize(aspects, aspect_ids, 2)
+		var fragment_ids: Array[String] = []
+		for fragment in ContentDB.fragments_for_element(subclass.element):
+			fragment_ids.append(fragment.id)
+		fragments = _sanitize(fragments, fragment_ids, 2)
+	# Gear from another class cannot stay equipped after a class swap.
+	for slot in PlayerInventory.SLOTS:
+		var item := inventory.equipped_in(slot)
+		if item != null and item.class_id() != "" and item.class_id() != class_id:
+			inventory.unequip(slot)
+	inventory.autoequip(class_id)
+
+
+func _sanitize(chosen: Array[String], allowed: Array[String], required: int) -> Array[String]:
+	var result: Array[String] = []
+	for entry in chosen:
+		if entry in allowed and entry not in result:
+			result.append(entry)
+	for entry in allowed:
+		if result.size() >= required:
+			break
+		if entry not in result:
+			result.append(entry)
+	return result
+
+
+func to_dict() -> Dictionary:
+	return {
+		"schema": SCHEMA_VERSION,
+		"class_id": class_id,
+		"subclass_id": subclass_id,
+		"aspects": aspects,
+		"fragments": fragments,
+		"level": level,
+		"xp": xp,
+		"shards": shards,
+		"inventory": inventory.to_dict(),
+		"settings": settings,
+	}
+
+
+static func from_dict(data: Dictionary) -> PlayerProfile:
+	var profile := PlayerProfile.new()
+	# Schema 1 had no fragments/aspects arrays; defaults fill them during ensure_valid().
+	profile.class_id = str(data.get("class_id", "mage"))
+	profile.subclass_id = str(data.get("subclass_id", "mage_fire"))
+	profile.aspects.clear()
+	for aspect_id in data.get("aspects", []):
+		profile.aspects.append(str(aspect_id))
+	profile.fragments.clear()
+	for fragment_id in data.get("fragments", []):
+		profile.fragments.append(str(fragment_id))
+	profile.level = maxi(int(data.get("level", 1)), 1)
+	profile.xp = maxi(int(data.get("xp", 0)), 0)
+	profile.shards = maxi(int(data.get("shards", 250)), 0)
+	profile.inventory = PlayerInventory.from_dict(data.get("inventory", {}))
+	var loaded_settings: Dictionary = data.get("settings", {})
+	for key in loaded_settings.keys():
+		if profile.settings.has(key):
+			profile.settings[key] = loaded_settings[key]
+	profile.ensure_valid()
+	return profile
