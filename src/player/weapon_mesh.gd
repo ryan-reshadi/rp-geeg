@@ -40,8 +40,8 @@ static func build(kind: String, accent: Color) -> Node3D:
 			_add(root, _cylinder(0.04, 0.04, 0.8), Vector3.ZERO, Vector3.ZERO, Palette.STONE_DARK)
 			_add(root, _box(Vector3(0.28, 0.3, 0.06)), Vector3(0.14, 0.35, 0), Vector3(0, 0, 0.3), Palette.STEEL)
 		"daggers":
-			_add(root, _box(Vector3(0.05, 0.5, 0.02)), Vector3(-0.06, 0.3, 0), Vector3(0, 0, 0.08), Palette.STEEL)
-			_add(root, _box(Vector3(0.05, 0.5, 0.02)), Vector3(0.06, 0.3, 0), Vector3(0, 0, -0.08), Palette.STEEL)
+			_add(root, _box(Vector3(0.075, 0.62, 0.03)), Vector3(-0.08, 0.36, 0), Vector3(0, 0, 0.12), Palette.STEEL)
+			_add(root, _box(Vector3(0.075, 0.62, 0.03)), Vector3(0.08, 0.36, 0), Vector3(0, 0, -0.12), Palette.STEEL)
 		"katana":
 			_add(root, _box(Vector3(0.045, 1.15, 0.02)), Vector3(0, 0.6, 0), Vector3(0, 0, 0.04), Palette.STEEL)
 			_add(root, _cylinder(0.02, 0.02, 0.22), Vector3(0, -0.02, 0), Vector3(PI * 0.5, 0, 0), Palette.STONE_DARK)

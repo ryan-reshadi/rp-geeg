@@ -4,6 +4,7 @@ extends SuperBase
 ## time with the dash input. Each mark detonates for heavy damage.
 
 var _marks: Array[Node3D] = []
+var _mark_rings: Array[MeshInstance3D] = []
 
 
 func super_id() -> String:
@@ -25,6 +26,18 @@ func _on_tick(_interval: float) -> void:
 			continue
 		_marks.append(enemy)
 		VFX.arc(get_parent(), origin() + Vector3(0, 1.0, 0), enemy.global_position, Elements.color_of(Elements.LIGHTNING))
+		var ring := MeshInstance3D.new()
+		var ring_mesh := TorusMesh.new()
+		ring_mesh.inner_radius = 0.55
+		ring_mesh.outer_radius = 0.72
+		ring_mesh.rings = 16
+		ring_mesh.ring_segments = 6
+		ring.mesh = ring_mesh
+		ring.material_override = Palette.emissive(Elements.color_of(Elements.LIGHTNING), 2.0)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		enemy.add_child(ring)
+		ring.position = Vector3(0, 0.06, 0)
+		_mark_rings.append(ring)
 
 
 func _tick(_delta: float) -> void:
@@ -48,3 +61,7 @@ func _tick(_delta: float) -> void:
 
 func _on_end() -> void:
 	_marks.clear()
+	for ring in _mark_rings:
+		if is_instance_valid(ring):
+			ring.queue_free()
+	_mark_rings.clear()

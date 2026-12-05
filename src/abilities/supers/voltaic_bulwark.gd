@@ -14,6 +14,7 @@ func _on_activate() -> void:
 	tick_interval = 0.7
 	if player != null:
 		player.effects.grant_resist_buff(0.35, duration)
+	make_aura(Elements.color_of(Elements.LIGHTNING), 0.95, 1.0)
 	EventBus.notify.emit("Voltaic Bulwark")
 
 

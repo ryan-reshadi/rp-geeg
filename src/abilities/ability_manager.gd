@@ -142,6 +142,9 @@ func use_class_ability() -> void:
 func use_super() -> void:
 	if player == null or player.subclass == null:
 		return
+	# A finished super frees itself but stays referenced until the next cast.
+	if active_super != null and not is_instance_valid(active_super):
+		active_super = null
 	if active_super != null and active_super.active:
 		EventBus.notify.emit("Super already active")
 		return
@@ -159,8 +162,8 @@ func use_super() -> void:
 	super_node.duration = player.subclass.super_duration
 	player.get_parent().add_child(super_node)
 	active_super = super_node
+	# Each super announces itself in _on_activate; announcing here doubled the toast.
 	super_node.activate(player)
-	EventBus.notify.emit(player.subclass.super_name)
 
 
 # --- secondary weapon ----------------------------------------------------------

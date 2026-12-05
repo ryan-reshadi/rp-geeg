@@ -12,6 +12,7 @@ func super_id() -> String:
 
 func _on_activate() -> void:
 	tick_interval = 0.55
+	make_aura(Elements.color_of(Elements.LIGHTNING), 0.9, 0.9)
 	EventBus.notify.emit("Arc Tempest")
 
 

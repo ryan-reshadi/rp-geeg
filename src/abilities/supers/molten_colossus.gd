@@ -12,6 +12,7 @@ func _on_activate() -> void:
 	tick_interval = 0.85
 	if player != null:
 		player.effects.grant_resist_buff(0.6 + mod("super_resist"), duration)
+		make_aura(Elements.color_of(Elements.FIRE), 0.85, 0.8)
 		VFX.burst(get_parent(), origin() + Vector3(0, 1.0, 0), Elements.color_of(Elements.FIRE), 3.0)
 	EventBus.notify.emit("Molten Colossus")
 

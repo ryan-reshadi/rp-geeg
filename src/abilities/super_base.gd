@@ -11,6 +11,7 @@ var time_left := 0.0
 var active := false
 var tick_interval := 0.5
 var _tick_timer := 0.0
+var _aura: MeshInstance3D = null
 
 
 func activate(player_node: Node3D) -> void:
@@ -29,6 +30,9 @@ func finish() -> void:
 	if not active:
 		return
 	active = false
+	if _aura != null and is_instance_valid(_aura):
+		_aura.queue_free()
+		_aura = null
 	_on_end()
 	EventBus.super_ended.emit(super_id())
 	queue_free()
@@ -66,6 +70,25 @@ func _on_end() -> void:
 
 
 # --- helpers -------------------------------------------------------------------
+
+## A faint shell that follows the player for the super's duration.
+func make_aura(color: Color, radius: float = 1.2, energy: float = 1.0) -> void:
+	if player == null:
+		return
+	var instance := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 16
+	mesh.rings = 8
+	instance.mesh = mesh
+	instance.material_override = Palette.emissive(color, energy)
+	instance.transparency = 0.86
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	player.add_child(instance)
+	instance.position = Vector3(0, 1.0, 0)
+	_aura = instance
+
 
 func forward() -> Vector3:
 	if player == null:
@@ -132,7 +155,7 @@ func spawn_wall(center: Vector3, wall_forward: Vector3, width: float = 3.2) -> v
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, 2.4, 0.4)
 	mesh_instance.mesh = mesh
-	mesh_instance.material_override = Palette.toon(Elements.color_of(Elements.ICE), 0.6)
+	mesh_instance.material_override = Palette.toon(Elements.color_of(Elements.ICE), 0.25)
 	mesh_instance.position = Vector3(0, 1.2, 0)
 	barrier.add_child(mesh_instance)
 	get_parent().add_child(barrier)
