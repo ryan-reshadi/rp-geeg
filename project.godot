@@ -23,6 +23,7 @@ GearDB="*res://src/gear/gear_db.gd"
 GameState="*res://src/core/game_state.gd"
 HitStop="*res://src/core/hit_stop.gd"
 SaveSystem="*res://src/save/save_system.gd"
+Audio="*res://src/core/audio.gd"
 
 [display]
 

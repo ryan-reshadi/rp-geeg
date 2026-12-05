@@ -30,6 +30,7 @@ signal boss_health_changed(current: float, maximum: float, phase: int)
 signal boss_defeated
 
 signal objective_changed(text: String)
+signal mission_started(mission_id: String)
 signal mission_completed(mission_id: String)
 signal mission_failed(mission_id: String)
 signal loot_dropped(item)
