@@ -7,6 +7,7 @@ var checks := 0
 var failures := 0
 var _encounter_cleared := false
 var _mission_started_id := ""
+var _loot_events := 0
 
 
 func _ready() -> void:
@@ -19,6 +20,9 @@ func _ready() -> void:
 	await _test_mission_flow()
 	await _test_supers()
 	_test_shipping_spine()
+	await _test_gear_progression()
+	await _test_gear_in_combat()
+	await _test_focus_navigation()
 	_test_save()
 	_test_camera()
 	print("TESTS: %d checks, %d failures" % [checks, failures])
@@ -317,6 +321,429 @@ func _test_shipping_spine() -> void:
 	check(FileAccess.file_exists("res://tools/build_windows.sh"), "build script exists")
 
 
+func _on_loot_dropped(_item) -> void:
+	_loot_events += 1
+
+
+func _stat_total(stats: PlayerStats) -> int:
+	var total := 0
+	for key in PlayerStats.STAT_KEYS:
+		total += int(stats.values[key])
+	return total
+
+
+func _test_gear_progression() -> void:
+	# Every planned melee family and both secondaries per class exist as data.
+	var families := {
+		"mage": ["staff", "scepter", "chakram"],
+		"tank": ["greatsword", "maul", "mace"],
+		"rogue": ["daggers", "katana", "spear"],
+	}
+	var normal_weapons := 0
+	for class_id in families.keys():
+		var known := {}
+		for weapon in GearDB.weapons_for(class_id, "primary"):
+			known[weapon.family] = true
+		for family in families[class_id]:
+			check(known.has(family), "%s has a %s primary" % [class_id, family])
+		check(GearDB.weapons_for(class_id, "secondary").size() == 2, "%s has two secondaries" % class_id)
+	for entry in GearDB.WEAPON_TABLE:
+		if bool(entry.get("exotic", false)):
+			continue
+		normal_weapons += 1
+		var weapon := GearDB.get_weapon(str(entry["id"]))
+		check(weapon != null, "%s loads" % entry["id"])
+		if weapon == null:
+			continue
+		check(
+			weapon.damage > 0.0 and weapon.reach > 0.0 and weapon.arc > 0.0 and weapon.attacks_per_second > 0.0
+			and weapon.poise > 0.0 and weapon.crit_mult > 1.0 and weapon.weight > 0.0 and weapon.element >= 0,
+			"%s carries combat stats" % weapon.id
+		)
+	check(normal_weapons == 15, "fifteen non-exotic weapons exist")
+
+	# Class restrictions are enforced through the profile, not just the UI.
+	var mage := PlayerProfile.new()
+	mage.class_id = "mage"
+	mage.subclass_id = "mage_fire"
+	mage.ensure_valid()
+	GearDB.starter_loadout(mage)
+	var foreign := GearDB.make_weapon("bulwark_greatsword", 10, 0)
+	mage.inventory.add(foreign)
+	var before_primary := mage.inventory.equipped_in("primary")
+	check(not mage.can_equip(foreign), "a mage cannot equip a tank weapon")
+	check(not mage.equip_item(foreign), "foreign-class equip is refused")
+	check(mage.inventory.equipped_in("primary") == before_primary, "refused equip leaves the loadout alone")
+
+	# Armor stats aggregate and drive derived values; the class stat is favoured.
+	var bare := PlayerProfile.new()
+	bare.class_id = "mage"
+	bare.subclass_id = "mage_fire"
+	bare.ensure_valid()
+	for slot in PlayerInventory.SLOTS:
+		bare.inventory.unequip(slot)
+	var bare_stats := PlayerStats.build(bare)
+	for piece in GearDB.armor_for("mage"):
+		if piece.set_id != "mage_ashweave":
+			continue
+		var armor_item := GearDB.make_armor(piece.id, 10, 0)
+		bare.inventory.add(armor_item)
+		bare.equip_item(armor_item)
+	var geared_stats := PlayerStats.build(bare)
+	check(bare.inventory.equipped_items().size() == 4, "a full four-piece set equips")
+	check(geared_stats.values["health"] > bare_stats.values["health"], "armor health aggregates")
+	check(geared_stats.values["discipline"] > bare_stats.values["discipline"], "armor discipline aggregates")
+	check(geared_stats.max_health() > bare_stats.max_health(), "health feeds max health")
+	check(geared_stats.damage_resist() > bare_stats.damage_resist(), "armor tier feeds resistance")
+	check(geared_stats.move_speed_mult() > bare_stats.move_speed_mult(), "mobility feeds movement")
+	check(geared_stats.cooldown_mult("grenade") < bare_stats.cooldown_mult("grenade"), "discipline shortens cooldowns")
+	check(geared_stats.ability_energy_mult() > bare_stats.ability_energy_mult(), "stats feed ability energy")
+	check(geared_stats.favoured("recovery"), "the mage's favoured stat is marked")
+	check(geared_stats.tier("recovery") == geared_stats.raw_tier("recovery") + 1, "favoured stat gains a tier")
+
+	# Weapon weight and guard change movement and resistance.
+	var heavy := PlayerProfile.new()
+	heavy.class_id = "tank"
+	heavy.subclass_id = "tank_fire"
+	heavy.inventory = PlayerInventory.new()
+	heavy.ensure_valid()
+	var greatsword := GearDB.make_weapon("bulwark_greatsword", 10, 0)
+	var tower := GearDB.make_weapon("tower_shield", 10, 0)
+	heavy.inventory.add(greatsword)
+	heavy.inventory.add(tower)
+	heavy.equip_item(greatsword)
+	heavy.equip_item(tower)
+	var heavy_stats := PlayerStats.build(heavy)
+	var light := PlayerProfile.new()
+	light.class_id = "tank"
+	light.subclass_id = "tank_fire"
+	light.inventory = PlayerInventory.new()
+	light.ensure_valid()
+	var mace := GearDB.make_weapon("stormcage_mace", 10, 0)
+	var axe := GearDB.make_weapon("throwing_axe", 10, 0)
+	light.inventory.add(mace)
+	light.inventory.add(axe)
+	light.equip_item(mace)
+	light.equip_item(axe)
+	var light_stats := PlayerStats.build(light)
+	check(heavy_stats.equip_weight() > light_stats.equip_weight(), "weapon weight aggregates")
+	check(heavy_stats.move_speed_mult() < light_stats.move_speed_mult(), "weight slows movement")
+	check(heavy_stats.guard_value() > light_stats.guard_value(), "guard aggregates")
+	check(heavy_stats.damage_resist() > light_stats.damage_resist(), "guard feeds resistance")
+
+	# Rarity, power and perk rolls reproduce from a seed and land in the inventory.
+	var mission := ContentDB.get_mission("cinder_vault")
+	var rng_a := RandomNumberGenerator.new()
+	rng_a.seed = 90210
+	var rng_b := RandomNumberGenerator.new()
+	rng_b.seed = 90210
+	var rewards_a := Loot.roll_mission_reward(bare, mission, rng_a)
+	var rewards_b := Loot.roll_mission_reward(bare, mission, rng_b)
+	check(rewards_a.size() >= 2, "a mission pays at least two items")
+	check(rewards_a.size() == rewards_b.size(), "seeded rewards have the same size")
+	var identical := true
+	for index in range(mini(rewards_a.size(), rewards_b.size())):
+		identical = identical and rewards_a[index].def_id == rewards_b[index].def_id
+		identical = identical and rewards_a[index].power == rewards_b[index].power
+		identical = identical and rewards_a[index].rarity == rewards_b[index].rarity
+		identical = identical and str(rewards_a[index].perk_ids) == str(rewards_b[index].perk_ids)
+	check(identical, "seeded rewards reproduce def, power, rarity and perks")
+	check(rewards_a[0].rarity >= 2, "mission weapon rewards roll at least epic")
+	check(rewards_a[0].perk_ids.size() > 0, "rolled epics carry perks")
+
+	var boss_rng := RandomNumberGenerator.new()
+	boss_rng.seed = 77
+	var boss_drop := Loot.roll_enemy_drop(bare, ContentDB.get_enemy("vault_warden"), false, boss_rng)
+	check(boss_drop != null, "a boss always drops gear")
+
+	# Infusion spends shards, raises power, and raises the equipped totals.
+	var infused := PlayerProfile.new()
+	infused.class_id = "mage"
+	infused.subclass_id = "mage_fire"
+	infused.ensure_valid()
+	GearDB.starter_loadout(infused)
+	infused.shards = 5000
+	var reward_rng := RandomNumberGenerator.new()
+	reward_rng.seed = 1234
+	var rewards := Loot.roll_mission_reward(infused, mission, reward_rng)
+	var armor_reward: ItemInstance = null
+	for item in rewards:
+		infused.inventory.add(item)
+		if item.kind == "armor":
+			armor_reward = item
+	check(infused.inventory.find(rewards[0].instance_id) != null, "dropped gear appears in the inventory")
+	check(armor_reward != null and infused.equip_item(armor_reward), "a matching drop can be equipped")
+	if armor_reward != null:
+		var totals_before := _stat_total(PlayerStats.build(infused))
+		var power_before := armor_reward.power
+		var shards_before := infused.shards
+		var cost := GameState.infusion_cost(armor_reward)
+		var previous_profile := GameState.profile
+		GameState.profile = infused
+		check(GameState.infuse(armor_reward), "infusion succeeds with enough shards")
+		check(armor_reward.power == power_before + 1, "infusion raises power by one")
+		check(infused.shards == shards_before - cost, "infusion spends its shard cost")
+		check(_stat_total(PlayerStats.build(infused)) > totals_before, "infusion raises equipped stat totals")
+
+		var restored := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(infused.to_dict())))
+		var restored_item := restored.inventory.find(armor_reward.instance_id)
+		check(restored_item != null, "save round trip keeps dropped gear")
+		if restored_item != null:
+			check(restored_item.power == armor_reward.power, "save round trip keeps infused power")
+			check(str(restored_item.perk_ids) == str(armor_reward.perk_ids), "save round trip keeps rolled perks")
+			check(restored_item.rarity == armor_reward.rarity, "save round trip keeps rarity")
+			var worn := restored.inventory.equipped_in(armor_reward.slot())
+			check(worn != null and worn.instance_id == armor_reward.instance_id, "save round trip keeps the equipped loadout")
+			check(restored.shards == infused.shards, "save round trip keeps the shard balance")
+		GameState.profile = previous_profile
+
+	# Exotic perks are real modifiers, not flavour text.
+	var exotic_weapon := GearDB.make_weapon("whisperstep_blades", 20, 4)
+	check(exotic_weapon.rarity == 4 and "whisper_freeze" in exotic_weapon.perk_ids, "exotic weapons carry their perk")
+	var rogue := PlayerProfile.new()
+	rogue.class_id = "rogue"
+	rogue.subclass_id = "rogue_ice"
+	rogue.ensure_valid()
+	rogue.inventory.add(exotic_weapon)
+	check(rogue.equip_item(exotic_weapon), "the rogue equips its exotic")
+	check(PlayerStats.build(rogue).mod("backstab_freeze") > 0.0, "the exotic perk changes stats")
+
+	var halo := GearDB.make_armor("exotic_sundered_halo", 20, 4)
+	var mage_plain := PlayerProfile.new()
+	mage_plain.class_id = "mage"
+	mage_plain.subclass_id = "mage_fire"
+	mage_plain.ensure_valid()
+	GearDB.starter_loadout(mage_plain)
+	var mage_exotic := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(mage_plain.to_dict())))
+	mage_exotic.inventory.add(halo)
+	check(mage_exotic.equip_item(halo), "exotic armor equips")
+	var plain_stats := PlayerStats.build(mage_plain)
+	var halo_stats := PlayerStats.build(mage_exotic)
+	check(halo_stats.super_gain_mult() > plain_stats.super_gain_mult(), "exotic armor raises super gain")
+	check(halo_stats.max_health() < plain_stats.max_health(), "exotic armor trades max health")
+
+	# A real save file round trip on a scratch path restores the exact loadout.
+	var previous_save_profile := GameState.profile
+	var previous_save_path := SaveSystem.save_path
+	SaveSystem.save_path = "user://test_gear_profile.json"
+	var persistent := PlayerProfile.new()
+	persistent.class_id = "rogue"
+	persistent.subclass_id = "rogue_ice"
+	persistent.ensure_valid()
+	GearDB.starter_loadout(persistent)
+	persistent.shards = 777
+	var spear := GearDB.make_weapon("frostpoint_spear", 22, 3)
+	persistent.inventory.add(spear)
+	persistent.equip_item(spear)
+	spear.power = 23
+	GameState.profile = persistent
+	check(SaveSystem.save_game(), "gear saves to disk")
+	check(SaveSystem.load_game(), "gear reloads from disk")
+	var reloaded_profile := GameState.profile
+	var reloaded_spear := reloaded_profile.inventory.equipped_in("primary")
+	check(reloaded_spear != null and reloaded_spear.def_id == "frostpoint_spear", "reload restores the equipped weapon")
+	if reloaded_spear != null:
+		check(reloaded_spear.power == spear.power, "reload restores infused power")
+		check(str(reloaded_spear.perk_ids) == str(spear.perk_ids), "reload restores rolled perks")
+	check(reloaded_profile.shards == 777, "reload restores shards")
+	SaveSystem.save_path = previous_save_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_gear_profile.json"))
+	GameState.boot(previous_save_profile)
+
+	# A boss-grade kill runs the real drop path into the inventory and announces it.
+	var drop_profile := PlayerProfile.new()
+	drop_profile.class_id = "mage"
+	drop_profile.subclass_id = "mage_fire"
+	drop_profile.ensure_valid()
+	GameState.profile = drop_profile
+	var items_before := drop_profile.inventory.items.size()
+	_loot_events = 0
+	EventBus.loot_dropped.connect(_on_loot_dropped)
+	var boss_kill := Enemy.new()
+	boss_kill.setup(ContentDB.get_enemy("vault_warden"), 1.0)
+	add_child(boss_kill)
+	await get_tree().physics_frame
+	boss_kill.health.apply(DamageInfo.make(99999.0, Elements.ICE, null, "test"))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(drop_profile.inventory.items.size() > items_before, "a boss-grade kill drops loot into the inventory")
+	check(_loot_events >= 1, "the loot signal fires for a kill")
+	boss_kill.queue_free()
+	await get_tree().physics_frame
+
+
+func _make_dummy(at: Vector3) -> Enemy:
+	var base := ContentDB.get_enemy("husk")
+	var definition := base.duplicate() as EnemyDef
+	definition.health = 5000.0
+	definition.speed = 0.0
+	definition.damage = 0.0
+	definition.poise = 5000.0
+	definition.shield = 0.0
+	var dummy := Enemy.new()
+	dummy.setup(definition, 1.0)
+	add_child(dummy)
+	dummy.global_position = at
+	return dummy
+
+
+func _wait_physics(frames: int) -> void:
+	for index in range(frames):
+		await get_tree().physics_frame
+
+
+func _test_gear_in_combat() -> void:
+	var profile := PlayerProfile.new()
+	profile.class_id = "mage"
+	profile.subclass_id = "mage_fire"
+	profile.ensure_valid()
+	for slot in PlayerInventory.SLOTS:
+		profile.inventory.unequip(slot)
+	profile.inventory.items.clear()
+	GameState.profile = profile
+	var staff := GearDB.make_weapon("emberwood_staff", 10, 0)
+	var scepter := GearDB.make_weapon("stormglass_scepter", 10, 0)
+	profile.inventory.add(staff)
+	profile.inventory.add(scepter)
+	check(profile.equip_item(staff), "the staff equips")
+
+	var player := Player.new()
+	player.name = "GearCombatPlayer"
+	player.set_spawn_point(Vector3(0, 0.05, 0))
+	add_child(player)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	player.rotation.y = 0.0
+	player.melee.refresh_weapon()
+	check(player.melee.weapon != null and player.melee.weapon.id == "emberwood_staff", "melee reads the equipped weapon")
+
+	var staff_swing := player.melee.swing_duration(false)
+	var staff_impact := player.melee.impact_seconds(false)
+	var near := _make_dummy(player.global_position + Vector3(0, 0, -2.7))
+	await _wait_physics(4)
+	player.melee.try_attack(false)
+	await _wait_physics(40)
+	check(near.health.current < 5000.0, "the staff reaches a target at 2.7 m")
+	var staff_strike := player.melee.last_strike.duplicate()
+	near.queue_free()
+	player.melee.cancel()
+	await _wait_physics(2)
+
+	check(profile.equip_item(scepter), "the scepter equips")
+	player.refresh_stats()
+	player.melee.refresh_weapon()
+	check(player.melee.swing_duration(false) < staff_swing, "a fast weapon winds up faster")
+	check(player.melee.impact_seconds(false) < staff_impact, "a light weapon has less impact")
+
+	var far := _make_dummy(player.global_position + Vector3(0, 0, -2.7))
+	await _wait_physics(4)
+	player.melee.try_attack(false)
+	await _wait_physics(40)
+	check(far.health.current >= 5000.0, "the scepter cannot reach 2.7 m")
+	var scepter_strike := player.melee.last_strike.duplicate()
+	far.queue_free()
+	player.melee.cancel()
+	await _wait_physics(2)
+
+	var wide := _make_dummy(player.global_position + Vector3(1.53, 0, -1.29))
+	await _wait_physics(4)
+	player.melee.try_attack(false)
+	await _wait_physics(40)
+	check(wide.health.current >= 5000.0, "the scepter's narrow arc misses a target 50° off-centre")
+	wide.queue_free()
+	player.melee.cancel()
+	await _wait_physics(2)
+
+	check(profile.equip_item(staff), "the staff re-equips")
+	player.refresh_stats()
+	player.melee.refresh_weapon()
+	var wide_staff := _make_dummy(player.global_position + Vector3(1.53, 0, -1.29))
+	await _wait_physics(4)
+	player.melee.try_attack(false)
+	await _wait_physics(40)
+	check(wide_staff.health.current < 5000.0, "the staff's wide arc catches the same off-centre target")
+	wide_staff.queue_free()
+
+	check(float(staff_strike.get("reach", 0.0)) > float(scepter_strike.get("reach", 0.0)), "reach follows the weapon in combat")
+	check(float(staff_strike.get("arc", 0.0)) > float(scepter_strike.get("arc", 0.0)), "arc follows the weapon in combat")
+	check(float(staff_strike.get("damage", 0.0)) > float(scepter_strike.get("damage", 0.0)), "damage follows the weapon in combat")
+	check(float(staff_strike.get("poise", 0.0)) > float(scepter_strike.get("poise", 0.0)), "poise follows the weapon in combat")
+	check(float(staff_strike.get("swing", 0.0)) > float(scepter_strike.get("swing", 0.0)), "swing timing follows the weapon in combat")
+	check(float(staff_strike.get("impact", 0.0)) > float(scepter_strike.get("impact", 0.0)), "impact follows the weapon in combat")
+
+	player.queue_free()
+	await _wait_physics(2)
+
+
+func _push_ui(action: String) -> void:
+	var press := InputEventAction.new()
+	press.action = action
+	press.pressed = true
+	get_viewport().push_input(press)
+	var release := InputEventAction.new()
+	release.action = action
+	release.pressed = false
+	get_viewport().push_input(release)
+
+
+func _test_focus_navigation() -> void:
+	var profile := PlayerProfile.new()
+	profile.class_id = "mage"
+	profile.subclass_id = "mage_fire"
+	profile.ensure_valid()
+	GearDB.starter_loadout(profile)
+	profile.shards = 5000
+	GameState.profile = profile
+	var spare := GearDB.make_weapon("stormglass_scepter", 10, 3)
+	profile.inventory.add(spare)
+
+	var hud := HUD.new()
+	hud.setup(self, null)
+	add_child(hud)
+	await get_tree().process_frame
+	hud.open_screen("inventory")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var screen := hud.screens.get("inventory") as InventoryScreen
+	check(screen != null, "the inventory screen mounts")
+	if screen == null:
+		hud.queue_free()
+		return
+	check(screen.scroll.follow_focus, "the inventory list follows focus")
+
+	var first := get_viewport().gui_get_focus_owner()
+	check(first is Button, "the inventory focuses a control on open")
+	_push_ui("ui_down")
+	await get_tree().process_frame
+	check(get_viewport().gui_get_focus_owner() != first, "arrow/d-pad down moves focus")
+
+	screen.select_item(spare)
+	await get_tree().process_frame
+	screen.focus_equip()
+	await get_tree().process_frame
+	var equip_button := get_viewport().gui_get_focus_owner() as Button
+	check(equip_button != null and equip_button.text.begins_with("Equip"), "the equip action takes focus")
+	_push_ui("ui_accept")
+	await get_tree().process_frame
+	check(profile.inventory.equipped_in("primary") == spare, "gamepad accept equips the focused item")
+
+	screen.select_item(spare)
+	await get_tree().process_frame
+	screen.focus_infuse()
+	await get_tree().process_frame
+	var infuse_button := get_viewport().gui_get_focus_owner() as Button
+	check(infuse_button != null and infuse_button.text.begins_with("Infuse"), "the infusion action takes focus")
+	var power_before := spare.power
+	_push_ui("ui_accept")
+	await get_tree().process_frame
+	check(spare.power == power_before + 1, "gamepad accept infuses through the focused button")
+
+	hud.close_screen()
+	await get_tree().process_frame
+	hud.queue_free()
+	await get_tree().process_frame
+
+
 func _test_save() -> void:
 	var profile := PlayerProfile.new()
 	profile.class_id = "tank"
@@ -343,7 +770,11 @@ func _test_save() -> void:
 func _test_camera() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player == null:
-		check(false, "player exists for camera check")
+		player = Player.new()
+		player.set_spawn_point(Vector3.ZERO)
+		add_child(player)
+	check(player != null and player.camera_rig != null, "a player exists for the camera check")
+	if player == null or player.camera_rig == null:
 		return
 	player.camera_rig.set_first_person(true)
 	check(player.camera_rig.first_person, "first person mode toggles")

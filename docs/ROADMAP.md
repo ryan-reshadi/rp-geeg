@@ -1,7 +1,8 @@
 # Elemental Melee RPG — long-term content roadmap
 
-Status: increment 1 (shipping spine) is built. Everything after it is planning only: no
-further increment is approved until a detailed plan for it is written and accepted.
+Status: increment 1 (shipping spine) and the weapons-and-gear progression layer (1b) are
+built. Everything after them is planning only: no further increment is approved until a
+detailed plan for it is written and accepted.
 
 This is the coarse map of what comes after the vertical slice. It exists so that any single
 segment can be turned into a detailed, buildable plan later without re-deciding the shape of
@@ -15,15 +16,19 @@ the game. One increment = one detailed plan.
 - **Classes:** mage / tank / rogue, each with a fixed class ability (Rift / Bastion / Shift)
   and three element subclasses. Nine subclasses total, nine supers, aspects and fragments,
   charged melees, grenades.
-- **Gear:** 18 weapons across class families, class armor sets plus exotics, seven stats,
-  rarity, power 1–60, infusion, perks.
+- **Gear:** 18 weapons across class families whose reach, arc, attack speed, poise,
+  weight and guard drive combat; class armor sets plus exotics whose defining perk is
+  always attached; seven stats with a favoured tier per class driving cooldowns, movement,
+  resistance and ability energy; rarity, power 1–60, seeded rolls, infusion, perks, and a
+  loadout screen with compare/equip/infuse that works by keyboard, mouse and gamepad focus.
 - **Systems:** local save with migration, vendor, mission board, HUD, loadout, subclass
   screen, pause/settings, procedural art, a real-renderer capture harness and a headless
   verification gate.
 - **Missing:** a packaged build (export templates are not installed on this machine), a
-  second destination, activity modifiers, crafting, questlines, alternate modes, element
-  glyph coding, a subtitle channel (there are no voiced barks yet), and any narrative
-  beyond mission text.
+  second destination, activity modifiers, 2- and 4-piece set bonuses, crafting/materials,
+  targeted farming, questlines, alternate modes, element glyph coding, a subtitle channel
+  (there are no voiced barks yet), gamepad focus in the screens outside the loadout, and
+  any narrative beyond mission text.
 
 ## How to use this document
 
@@ -88,6 +93,24 @@ the subtitle channel wait for an accessibility pass with voiced barks.
 
 **A detailed plan must decide:** target store/platform, whether audio is CC0-sourced or
 generated, localization scope, minimum spec and frame-rate target.
+
+## 1b. Weapons and gear progression — delivered
+
+**Intent:** make loot and loadout a real progression layer instead of data on paper.
+
+**Status:** shipped — all nine primary families and six secondaries carry damage, reach,
+arc, attack speed, poise, crit, element, weight and guard that drive combat (cone reach and
+arc, windup/recovery timing, hit-stop/shake, movement load and resist); class locks are
+enforced on equip; the seven stats aggregate with a favoured tier per class and feed
+cooldowns, movement, resistance and ability energy; rarity Common–Exotic, power 1–60,
+seeded power/rarity/perk rolls, infusion through a single `GameState.infuse` path, boss and
+mission drops, compare/equip/infuse in the loadout screen, and keyboard/gamepad focus
+navigation for it. Verified headless (301 checks) and in render frames.
+
+**Remaining:** set bonuses, crafting/materials and targeted farming (increment 5), exotic
+weapon acquisition sources, and focus navigation in the non-loadout screens.
+
+**Depends on:** 1. **Size:** M (delivered before 2 at the user's direction).
 
 ## 2. Bastion as a place — services and onboarding
 
@@ -232,7 +255,7 @@ subclasses, and an evaluation of co-op (a large architecture decision, not an in
 | --- | --- | --- |
 | M0 (now) | — | Vertical slice: one mission, one boss, all nine subclasses, headless + render verified |
 | M1 Playable build | 1, part of 11 | Someone else can install, hear and control it |
-| M2 Repeatable loop | 2, 3, 4, 5 | Hub services, modifiers, an arc, and loot worth chasing |
+| M2 Repeatable loop | 1b, 2, 3, 4, 5 | Gear progression, hub services, modifiers, an arc, and loot worth chasing |
 | M3 Build depth | 6 | Each subclass has real choices |
 | M4 New world | 7, 10 | A second destination, faction and story |
 | M5 Ship | 8, 9, 11 | Endgame, modes, polish and release |

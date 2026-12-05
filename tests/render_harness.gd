@@ -59,6 +59,7 @@ func _ready() -> void:
 	await _screen("vendor", "06_ui_vendor")
 	await _screen("pause", "07_ui_pause")
 	await _screen_scrolled("pause", "07b_ui_pause_controls", 820)
+	await _inventory_gallery()
 
 	# --- mission -----------------------------------------------------------
 	main.start_mission("cinder_vault")
@@ -136,6 +137,43 @@ func _screen_scrolled(screen_name: String, label: String, offset: int) -> void:
 	await _capture(label)
 	hud.close_screen()
 	await _wait(0.15)
+
+
+## Loadout, compare and the two focus actions, plus a weapon swap the mission frames inherit.
+func _inventory_gallery() -> void:
+	var profile := GameState.profile
+	profile.shards = maxi(profile.shards, 3000)
+	var power := maxi(roundi(profile.power_level()) - 1, 2)
+	var spare := GearDB.make_weapon("rimebound_chakram", power, 3)
+	profile.inventory.add(spare)
+	var spare_armor := GearDB.make_armor("mage_stormweave_chest", power, 3)
+	profile.inventory.add(spare_armor)
+	hud.open_screen("inventory")
+	await _wait(0.5)
+	await _capture("12_inventory_equipped")
+	var screen := hud.screens.get("inventory") as InventoryScreen
+	if screen != null:
+		screen.select_item(spare)
+		await _wait(0.35)
+		await _capture("13_inventory_compare")
+		screen.select_item(spare_armor)
+		await _wait(0.35)
+		await _capture("13b_inventory_compare_armor")
+		screen.select_item(spare)
+		await _wait(0.2)
+		screen.focus_equip()
+		await _wait(0.25)
+		await _capture("14_inventory_equip_focus")
+		screen.select_item(spare)
+		await _wait(0.2)
+		screen.focus_infuse()
+		await _wait(0.25)
+		await _capture("15_inventory_infuse_focus")
+		if GameState.profile.equip_item(spare):
+			player.refresh_stats()
+			player.rebuild_weapon_mesh()
+	hud.close_screen()
+	await _wait(0.2)
 
 
 func _class_gallery() -> void:
