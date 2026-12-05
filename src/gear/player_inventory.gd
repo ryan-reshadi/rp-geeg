@@ -92,11 +92,13 @@ func best_item_for(slot: String, class_id: String) -> ItemInstance:
 	return best
 
 
-## Fills any empty slot with the best owned item for the class. Used on first boot and
-## after a class change so the player is never naked.
+## Fills any empty slot with the best owned item for the class, and swaps out gear that
+## belongs to another class. Used on first boot and after a class change so the player is
+## never naked and never holding another class's weapon.
 func autoequip(class_id: String) -> void:
 	for slot in SLOTS:
-		if equipped_in(slot) != null:
+		var current := equipped_in(slot)
+		if current != null and (current.class_id() == "" or current.class_id() == class_id):
 			continue
 		var candidate := best_item_for(slot, class_id)
 		if candidate != null:
