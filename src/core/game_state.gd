@@ -4,6 +4,7 @@ extends Node
 
 var profile: PlayerProfile = null
 var ui_open := false
+var binding_capture := false
 var mission_active := false
 var current_mission_id := ""
 var mission_progress := {}
@@ -30,6 +31,7 @@ func reset_profile() -> void:
 	profile.subclass_id = "mage_fire"
 	profile.ensure_valid()
 	GearDB.starter_loadout(profile)
+	GameInput.reset_to_defaults()
 	SaveSystem.save_game()
 	EventBus.player_stats_changed.emit()
 
@@ -79,6 +81,7 @@ func start_mission(mission_id: String) -> void:
 	current_mission_id = mission_id
 	mission_active = true
 	mission_progress = {}
+	EventBus.mission_started.emit(mission_id)
 
 
 func finish_mission(mission_id: String) -> void:

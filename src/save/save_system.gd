@@ -59,6 +59,7 @@ func load_game() -> bool:
 	if version < PlayerProfile.SCHEMA_VERSION:
 		profile_data = _migrate(profile_data, version)
 	GameState.boot(PlayerProfile.from_dict(profile_data))
+	GameInput.apply_overrides(GameState.settings().get("bindings", {}))
 	return true
 
 

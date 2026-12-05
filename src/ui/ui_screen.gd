@@ -7,6 +7,7 @@ const BACKDROP_PATH := "res://assets/ui/key_art.jpg"
 
 var hud: HUD = null
 var body: VBoxContainer = null
+var scroll: ScrollContainer = null
 
 
 func setup(hud_ref: HUD) -> void:
@@ -38,7 +39,7 @@ func setup(hud_ref: HUD) -> void:
 	margin.add_child(panel)
 
 	# Screens taller than the window scroll instead of clipping their footer away.
-	var scroll := ScrollContainer.new()
+	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

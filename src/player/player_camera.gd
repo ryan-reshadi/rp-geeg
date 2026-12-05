@@ -68,11 +68,13 @@ func is_too_close() -> bool:
 
 
 func kick(amount: float) -> void:
+	if bool(GameState.settings().get("reduce_motion", false)):
+		return
 	_fov_kick = maxf(_fov_kick, amount)
 
 
 func shake(amount: float) -> void:
-	if not shake_enabled:
+	if not shake_enabled or bool(GameState.settings().get("reduce_motion", false)):
 		return
 	shake_strength = minf(shake_strength + amount, 0.45)
 

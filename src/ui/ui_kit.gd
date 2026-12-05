@@ -66,7 +66,17 @@ static func button(text: String, callback: Callable = Callable()) -> Button:
 	node.add_theme_color_override("font_hover_color", ACCENT)
 	if callback.is_valid():
 		node.pressed.connect(callback)
+	node.pressed.connect(_play_click)
 	return node
+
+
+static func _play_click() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	var audio := tree.root.get_node_or_null("Audio")
+	if audio != null:
+		audio.call("play_ui")
 
 
 static func bar(fill_color: Color = ACCENT, height: float = 10.0) -> ProgressBar:

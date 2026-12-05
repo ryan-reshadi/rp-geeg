@@ -449,6 +449,7 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 		return
 	rotation.y = yaw
+	_gamepad_look(delta)
 	_handle_lock_camera(delta)
 	_handle_actions()
 	_apply_movement(delta)
@@ -473,6 +474,23 @@ func _tick_timers(delta: float) -> void:
 	else:
 		_dash_recharge = 0.0
 	model.visible = stealth <= 0.0 and not first_person and not camera_rig.is_too_close()
+
+
+## Right stick look, so the game is playable without a mouse.
+func _gamepad_look(delta: float) -> void:
+	if GameState.ui_open or is_dead or GameState.binding_capture:
+		return
+	var look := Vector2(
+		Input.get_joy_axis(0, JOY_AXIS_RIGHT_X),
+		Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	)
+	if look.length() < 0.18:
+		return
+	var sensitivity := float(GameState.settings().get("stick_sensitivity", 2.6))
+	var invert := bool(GameState.settings().get("invert_y", false))
+	yaw -= look.x * sensitivity * delta
+	var vertical := look.y * (-1.0 if invert else 1.0)
+	pitch = clampf(pitch - vertical * sensitivity * 0.7 * delta, -1.35, 1.05)
 
 
 func _handle_lock_camera(delta: float) -> void:

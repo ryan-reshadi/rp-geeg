@@ -12,7 +12,7 @@ func _ready() -> void:
 
 
 func request(duration: float, scale: float = 0.12) -> void:
-	if duration <= 0.0:
+	if duration <= 0.0 or bool(GameState.settings().get("reduce_motion", false)):
 		return
 	_remaining = maxf(_remaining, duration)
 	_active_scale = clampf(scale, 0.01, 1.0)

@@ -23,6 +23,12 @@ var settings := {
 	"screen_shake": true,
 	"damage_numbers": true,
 	"master_volume": 0.8,
+	"music_volume": 0.6,
+	"sfx_volume": 0.8,
+	"reduce_motion": false,
+	"hit_flash": 0.6,
+	"stick_sensitivity": 2.6,
+	"bindings": {},
 }
 
 

@@ -13,6 +13,7 @@ var current_screen := ""
 
 var health_bar: ProgressBar
 var shield_bar: ProgressBar
+var shield_label: Label
 var health_label: Label
 var objective_label: Label
 var super_bar: ProgressBar
@@ -24,12 +25,15 @@ var boss_label: Label
 var toast_box: VBoxContainer
 var crosshair: Label
 var death_overlay: Control
+var damage_flash: ColorRect
 var level_label: Label
 var power_label: Label
 var loot_label: Label
 
 var _root: Control
 var _ability_row: HBoxContainer
+var _flash_alpha := 0.0
+var _last_health := 0.0
 
 
 func _ready() -> void:
@@ -51,6 +55,13 @@ func _build() -> void:
 	UIKit.full_rect(_root)
 	add_child(_root)
 
+	# Sits under the HUD text so a hit tints the world, not the interface.
+	damage_flash = ColorRect.new()
+	damage_flash.color = Color(0.55, 0.03, 0.06, 0.0)
+	damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.full_rect(damage_flash)
+	_root.add_child(damage_flash)
+
 	# --- Health (bottom left) ------------------------------------------------
 	var health_panel := VBoxContainer.new()
 	health_panel.add_theme_constant_override("separation", 4)
@@ -70,6 +81,10 @@ func _build() -> void:
 	shield_bar = UIKit.bar(Elements.color_of(Elements.ICE), 7)
 	shield_bar.value = 0
 	health_panel.add_child(shield_bar)
+	# Element shields are colour-coded; the name keeps them readable without colour.
+	shield_label = UIKit.label("Shield", 10, UIKit.MUTED)
+	shield_label.visible = false
+	health_panel.add_child(shield_label)
 	var regen_hint := UIKit.muted("Regenerates after a few seconds out of combat", 11)
 	health_panel.add_child(regen_hint)
 
@@ -255,10 +270,17 @@ func set_mission(mission_def: MissionDef) -> void:
 
 
 func _on_health_changed(current: float, maximum: float, shield: float, shield_element: int) -> void:
+	var intensity := clampf(float(GameState.settings().get("hit_flash", 0.6)), 0.0, 1.0)
+	if _last_health > 0.0 and current < _last_health:
+		var fraction := clampf((_last_health - current) / maxf(maximum, 1.0), 0.0, 1.0)
+		_flash_alpha = maxf(_flash_alpha, clampf(fraction * 2.2, 0.0, 1.0) * intensity)
+	_last_health = current
 	health_bar.value = clampf(current / maxf(maximum, 0.001), 0.0, 1.0) * 100.0
 	health_label.text = "%d / %d" % [roundi(current), roundi(maximum)]
 	shield_bar.value = clampf(shield, 0.0, 100.0)
 	shield_bar.visible = shield > 0.0
+	shield_label.visible = shield > 0.0
+	shield_label.text = "Shield · %s" % Elements.name_of(shield_element)
 	var fill := shield_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if fill != null and shield_element != Elements.NONE:
 		fill.bg_color = Elements.color_of(shield_element)
@@ -278,6 +300,14 @@ func _on_super_gained(amount: float) -> void:
 		var fill := bar.get_theme_stylebox("fill") as StyleBoxFlat
 		if fill != null:
 			fill.bg_color = UIKit.ACCENT if amount >= 100.0 else Palette.ARCANE
+
+
+func _process(delta: float) -> void:
+	if damage_flash == null:
+		return
+	if _flash_alpha > 0.0:
+		_flash_alpha = maxf(_flash_alpha - delta * 2.6, 0.0)
+		damage_flash.color.a = _flash_alpha * 0.5
 
 
 func _on_objective_changed(text: String) -> void:
@@ -387,6 +417,8 @@ func toggle_screen(name: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if GameState.binding_capture:
+		return
 	if event.is_action_pressed("pause"):
 		if current_screen != "":
 			close_screen()
