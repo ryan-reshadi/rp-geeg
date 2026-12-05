@@ -75,23 +75,23 @@ const WEAPON_TABLE := [
 ]
 
 const ARMOR_SETS := [
-	{"id": "mage_ashweave", "name": "Ashweave", "class": "mage", "accent": "#ff6a3d", "perk": "kindling_grip",
+	{"id": "mage_ashweave", "name": "Ashweave", 		"class": "mage", "accent": "#ff6a3d",
 		"stats": {"health": 12, "armor": 8, "mobility": 10, "recovery": 20, "discipline": 16, "strength": 4, "intellect": 10}},
-	{"id": "mage_stormweave", "name": "Stormweave", "class": "mage", "accent": "#7fd0ff", "perk": "conductors_mark",
+	{"id": "mage_stormweave", "name": "Stormweave", 		"class": "mage", "accent": "#7fd0ff",
 		"stats": {"health": 10, "armor": 10, "mobility": 12, "recovery": 10, "discipline": 20, "strength": 4, "intellect": 16}},
-	{"id": "mage_rimeweave", "name": "Rimeweave", "class": "mage", "accent": "#a8e9ff", "perk": "rime_harvest",
+	{"id": "mage_rimeweave", "name": "Rimeweave", 		"class": "mage", "accent": "#a8e9ff",
 		"stats": {"health": 14, "armor": 12, "mobility": 8, "recovery": 18, "discipline": 10, "strength": 4, "intellect": 18}},
-	{"id": "tank_cinderplate", "name": "Cinderplate", "class": "tank", "accent": "#ff6a3d", "perk": "bulwark_plate",
+	{"id": "tank_cinderplate", "name": "Cinderplate", 		"class": "tank", "accent": "#ff6a3d",
 		"stats": {"health": 22, "armor": 24, "mobility": 4, "recovery": 8, "discipline": 8, "strength": 18, "intellect": 6}},
-	{"id": "tank_voltplate", "name": "Voltplate", "class": "tank", "accent": "#7fd0ff", "perk": "vitality_weave",
+	{"id": "tank_voltplate", "name": "Voltplate", 		"class": "tank", "accent": "#7fd0ff",
 		"stats": {"health": 26, "armor": 20, "mobility": 6, "recovery": 6, "discipline": 14, "strength": 14, "intellect": 6}},
-	{"id": "tank_glacierplate", "name": "Glacierplate", "class": "tank", "accent": "#a8e9ff", "perk": "shatterglass",
+	{"id": "tank_glacierplate", "name": "Glacierplate", 		"class": "tank", "accent": "#a8e9ff",
 		"stats": {"health": 20, "armor": 26, "mobility": 4, "recovery": 10, "discipline": 6, "strength": 20, "intellect": 6}},
-	{"id": "rogue_embergarb", "name": "Embergarb", "class": "rogue", "accent": "#ff6a3d", "perk": "swiftstep",
+	{"id": "rogue_embergarb", "name": "Embergarb", 		"class": "rogue", "accent": "#ff6a3d",
 		"stats": {"health": 8, "armor": 6, "mobility": 22, "recovery": 10, "discipline": 8, "strength": 18, "intellect": 8}},
-	{"id": "rogue_sparkgarb", "name": "Sparkgarb", "class": "rogue", "accent": "#7fd0ff", "perk": "overcharge_core",
+	{"id": "rogue_sparkgarb", "name": "Sparkgarb", 		"class": "rogue", "accent": "#7fd0ff",
 		"stats": {"health": 8, "armor": 8, "mobility": 20, "recovery": 8, "discipline": 18, "strength": 10, "intellect": 14}},
-	{"id": "rogue_frostgarb", "name": "Frostgarb", "class": "rogue", "accent": "#a8e9ff", "perk": "emberblood",
+	{"id": "rogue_frostgarb", "name": "Frostgarb", 		"class": "rogue", "accent": "#a8e9ff",
 		"stats": {"health": 10, "armor": 8, "mobility": 20, "recovery": 16, "discipline": 8, "strength": 14, "intellect": 8}},
 ]
 
@@ -219,7 +219,8 @@ func _build_armor() -> void:
 			piece.class_id = class_id
 			piece.set_id = set_id
 			piece.stats = stats
-			piece.perk_id = str(set_data["perk"])
+			# Set bonuses are their own increment; a piece does not advertise one yet.
+			piece.perk_id = ""
 			piece.accent = Color(str(set_data["accent"]))
 			piece.flavor = "%s set. Favoured by %s of the Emberfall Bastion." % [set_name, class_id.capitalize()]
 			armor[piece.id] = piece
@@ -301,13 +302,8 @@ func make_weapon(
 	if definition != null and definition.perk_id != "":
 		item.rarity = 4
 		item.perk_ids.append(definition.perk_id)
-	elif item.rarity >= 1:
-		var pool := ["kindling_grip", "conductors_mark", "rime_harvest", "swiftstep", "overcharge_core", "shatterglass"]
-		var count := 1 if item.rarity < 3 else 2
-		for index in range(count):
-			var perk_id: String = pool[(item.instance_id + index) % pool.size()]
-			if perk_id not in item.perk_ids:
-				item.perk_ids.append(perk_id)
+	else:
+		_roll_perks(item)
 	return item
 
 
@@ -328,8 +324,8 @@ func make_armor(
 	return item
 
 
-## Promoted rewards keep their rolled identity but still need affixes.
-func ensure_perks(item: ItemInstance) -> void:
+## The one random-affix path; exotics instead carry their defining perk.
+func _roll_perks(item: ItemInstance) -> void:
 	if item == null or item.rarity < 1 or not item.perk_ids.is_empty():
 		return
 	var pool := ["kindling_grip", "conductors_mark", "rime_harvest", "swiftstep", "overcharge_core", "shatterglass"]
@@ -341,13 +337,21 @@ func ensure_perks(item: ItemInstance) -> void:
 
 
 func random_weapon(
-	class_id: String, slot: String, power: int, rng: RandomNumberGenerator = null
+	class_id: String,
+	slot: String,
+	power: int,
+	rng: RandomNumberGenerator = null,
+	min_rarity: int = -1
 ) -> ItemInstance:
 	var options := weapons_for(class_id, slot)
 	if options.is_empty():
 		return null
 	var definition: WeaponDef = options[_randi(rng, 0, options.size() - 1)]
-	return make_weapon(definition.id, clampi(power + _randi(rng, -2, 2), 1, 60), -1, rng)
+	var target_power := clampi(power + _randi(rng, -2, 2), 1, 60)
+	var rarity := roll_rarity(target_power, rng)
+	if min_rarity >= 0:
+		rarity = maxi(rarity, min_rarity)
+	return make_weapon(definition.id, target_power, rarity, rng)
 
 
 func random_armor(class_id: String, power: int, rng: RandomNumberGenerator = null) -> ItemInstance:

@@ -42,7 +42,7 @@ static func build(profile: PlayerProfile) -> PlayerStats:
 		if item.kind == "armor":
 			var armor := item.definition() as ArmorDef
 			if armor != null:
-				var scale := 1.0 + float(item.power - 1) * 0.04
+				var scale := item.stat_scale()
 				for key in STAT_KEYS:
 					var base := float(armor.stats.get(key, 0))
 					if base > 0.0:

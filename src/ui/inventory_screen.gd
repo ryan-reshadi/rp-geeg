@@ -253,8 +253,8 @@ func _build_compare() -> void:
 		var old := worn as ArmorDef
 		var parts: Array[String] = []
 		for key in PlayerStats.STAT_KEYS:
-			var before := float(old.stats.get(key, 0)) * _armor_power_scale(equipped)
-			var after := float(current.stats.get(key, 0)) * _armor_power_scale(_selected)
+			var before := float(old.stats.get(key, 0)) * equipped.stat_scale()
+			var after := float(current.stats.get(key, 0)) * _selected.stat_scale()
 			parts.append("%s %s" % [PlayerStats.STAT_LABELS[key], _delta(after, before, 0)])
 		_detail.add_child(UIKit.muted("  ·  ".join(parts)))
 
@@ -377,6 +377,3 @@ func _diff_color(difference: float) -> Color:
 		return UIKit.DANGER
 	return UIKit.MUTED
 
-
-func _armor_power_scale(item: ItemInstance) -> float:
-	return 1.0 + float(item.power - 1) * 0.04

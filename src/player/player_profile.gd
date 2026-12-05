@@ -33,14 +33,16 @@ var settings := {
 
 
 func can_equip(item: ItemInstance) -> bool:
-	return inventory.can_equip(item, class_id)
+	if item == null:
+		return false
+	return item.class_id() == "" or item.class_id() == class_id
 
 
 ## Equipping through the profile enforces class restrictions in one place.
 func equip_item(item: ItemInstance) -> bool:
 	if not can_equip(item):
 		return false
-	if not inventory.equip(item, class_id):
+	if not inventory.equip(item):
 		return false
 	ensure_valid()
 	return true

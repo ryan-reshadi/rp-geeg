@@ -63,6 +63,11 @@ func power_scale() -> float:
 	return 1.0 + float(power - 1) * 0.06
 
 
+## Armour stats scale more gently than weapon damage. One formula for every caller.
+func stat_scale() -> float:
+	return 1.0 + float(power - 1) * 0.04
+
+
 func slot() -> String:
 	var definition := definition()
 	if definition is WeaponDef:
@@ -92,7 +97,7 @@ func score() -> float:
 		var total := 0.0
 		for key in armor.stats.keys():
 			total += float(armor.stats[key])
-		return total * (1.0 + float(power - 1) * 0.04) + float(rarity) * 8.0
+		return total * stat_scale() + float(rarity) * 8.0
 	return 0.0
 
 
@@ -124,7 +129,7 @@ func describe() -> String:
 	for key in ["health", "armor", "mobility", "recovery", "discipline", "strength", "intellect"]:
 		var value := float(armor.stats.get(key, 0))
 		if value > 0.0:
-			parts.append("%s +%d" % [key.capitalize(), roundi(value * (1.0 + float(power - 1) * 0.04))])
+			parts.append("%s +%d" % [key.capitalize(), roundi(value * stat_scale())])
 	return armor.slot.capitalize() + " • " + ", ".join(parts)
 
 

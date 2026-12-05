@@ -45,10 +45,8 @@ static func roll_mission_reward(
 	if mission == null:
 		return result
 	var power := clampi(roundi(profile.power_level()) + 2, 2, 60)
-	var primary := GearDB.random_weapon(profile.class_id, "primary", power, rng)
+	var primary := GearDB.random_weapon(profile.class_id, "primary", power, rng, 2)
 	if primary != null:
-		primary.rarity = maxi(primary.rarity, 2)
-		GearDB.ensure_perks(primary)
 		result.append(primary)
 	var armor := GearDB.random_armor(profile.class_id, power, rng)
 	if armor != null:
