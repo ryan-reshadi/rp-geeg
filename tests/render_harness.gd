@@ -54,10 +54,10 @@ func _ready() -> void:
 
 	# --- interface ---------------------------------------------------------
 	await _screen("inventory", "03_ui_inventory")
-	await _screen("subclass", "04_ui_subclass")
+	await _screen("subclass", "04_ui_subclass", true)
 	await _screen("missions", "05_ui_missions")
-	await _screen("vendor", "06_ui_vendor")
-	await _screen("pause", "07_ui_pause")
+	await _screen("vendor", "06_ui_vendor", true)
+	await _screen("pause", "07_ui_pause", true)
 	await _screen_scrolled("pause", "07b_ui_pause_controls", 820)
 	await _inventory_gallery()
 
@@ -119,12 +119,26 @@ func _capture(label: String) -> void:
 	print("CAPTURED %s %dx%d" % [path, image.get_width(), image.get_height()])
 
 
-func _screen(screen_name: String, label: String) -> void:
+func _screen(screen_name: String, label: String, nudge_focus: bool = false) -> void:
 	hud.open_screen(screen_name)
 	await _wait(0.45)
+	if nudge_focus:
+		_push_ui("ui_down")
+		await _wait(0.25)
 	await _capture(label)
 	hud.close_screen()
 	await _wait(0.15)
+
+
+func _push_ui(action: String) -> void:
+	var press := InputEventAction.new()
+	press.action = action
+	press.pressed = true
+	get_viewport().push_input(press)
+	var release := InputEventAction.new()
+	release.action = action
+	release.pressed = false
+	get_viewport().push_input(release)
 
 
 func _screen_scrolled(screen_name: String, label: String, offset: int) -> void:

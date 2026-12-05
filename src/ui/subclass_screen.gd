@@ -13,6 +13,11 @@ var _class_column: VBoxContainer
 var _element_column: VBoxContainer
 var _detail_column: VBoxContainer
 var _summary: VBoxContainer
+var _class_buttons := {}
+var _element_buttons := {}
+var _aspect_buttons := {}
+var _fragment_buttons := {}
+var _focus_hint := ""
 
 
 func _build() -> void:
@@ -55,7 +60,15 @@ func refresh() -> void:
 		_subclass_id = GameState.profile.subclass_id
 		_aspects = GameState.profile.aspects.duplicate()
 		_fragments = GameState.profile.fragments.duplicate()
+	if _focus_hint == "":
+		_focus_hint = "class:%s" % _class_id
 	_rebuild()
+
+
+func focus_default() -> void:
+	_apply_focus_hint()
+	if get_viewport().gui_get_focus_owner() == null:
+		super.focus_default()
 
 
 func _rebuild() -> void:
@@ -63,10 +76,33 @@ func _rebuild() -> void:
 	_build_elements()
 	_build_detail()
 	_build_summary()
+	_apply_focus_hint()
+
+
+## Rebuilds replace every button, so focus is restored by logical target instead.
+func _apply_focus_hint() -> void:
+	if _focus_hint == "":
+		return
+	var parts := _focus_hint.split(":", true, 1)
+	var kind := parts[0]
+	var id := parts[1] if parts.size() > 1 else ""
+	var button: Button = null
+	match kind:
+		"class":
+			button = _class_buttons.get(id)
+		"element":
+			button = _element_buttons.get(id)
+		"aspect":
+			button = _aspect_buttons.get(id)
+		"fragment":
+			button = _fragment_buttons.get(id)
+	if button != null and is_instance_valid(button) and not button.disabled:
+		button.grab_focus()
 
 
 func _build_classes() -> void:
 	UIKit.clear(_class_column)
+	_class_buttons.clear()
 	var sigil := UIKit.texture_rect("res://assets/ui/sigil_%s.jpg" % _class_id, Vector2(0, 150), 0.85)
 	_class_column.add_child(sigil)
 	_class_column.add_child(UIKit.label("Class", 16, UIKit.MUTED))
@@ -75,6 +111,7 @@ func _build_classes() -> void:
 		button.add_theme_color_override("font_color", class_def.accent)
 		button.pressed.connect(_pick_class.bind(class_def.id))
 		_class_column.add_child(button)
+		_class_buttons[class_def.id] = button
 	var current := ContentDB.get_class_def(_class_id)
 	if current != null:
 		_class_column.add_child(UIKit.spacer(6))
@@ -97,6 +134,7 @@ func _movement_blurb(class_id: String) -> String:
 
 func _build_elements() -> void:
 	UIKit.clear(_element_column)
+	_element_buttons.clear()
 	_element_column.add_child(UIKit.label("Element", 16, UIKit.MUTED))
 	for subclass in ContentDB.subclasses_for_class(_class_id):
 		var button := UIKit.button(subclass.display_name)
@@ -106,10 +144,13 @@ func _build_elements() -> void:
 			button.text = "%s  ✓" % subclass.display_name
 		button.pressed.connect(_pick_subclass.bind(subclass.id))
 		_element_column.add_child(button)
+		_element_buttons[subclass.id] = button
 
 
 func _build_detail() -> void:
 	UIKit.clear(_detail_column)
+	_aspect_buttons.clear()
+	_fragment_buttons.clear()
 	var subclass := ContentDB.get_subclass(_subclass_id)
 	if subclass == null:
 		return
@@ -141,6 +182,7 @@ func _build_detail() -> void:
 		button.tooltip_text = aspect.description
 		button.pressed.connect(_toggle_aspect.bind(aspect.id))
 		aspect_column.add_child(button)
+		_aspect_buttons[aspect.id] = button
 		aspect_column.add_child(UIKit.muted(aspect.description))
 
 	var fragment_column := VBoxContainer.new()
@@ -154,6 +196,7 @@ func _build_detail() -> void:
 		fragment_button.button_pressed = fragment.id in _fragments
 		fragment_button.pressed.connect(_toggle_fragment.bind(fragment.id))
 		fragment_column.add_child(fragment_button)
+		_fragment_buttons[fragment.id] = fragment_button
 		fragment_column.add_child(UIKit.muted(fragment.description))
 
 
@@ -188,6 +231,7 @@ func _build_summary() -> void:
 
 
 func _pick_class(class_id: String) -> void:
+	_focus_hint = "class:%s" % class_id
 	_class_id = class_id
 	_subclass_id = "%s_%s" % [class_id, Elements.to_string_key(_current_element())]
 	var target := ContentDB.get_subclass(_subclass_id)
@@ -202,6 +246,7 @@ func _pick_class(class_id: String) -> void:
 
 
 func _pick_subclass(subclass_id: String) -> void:
+	_focus_hint = "element:%s" % subclass_id
 	_subclass_id = subclass_id
 	var subclass := ContentDB.get_subclass(subclass_id)
 	if subclass != null:
@@ -233,6 +278,7 @@ func _current_element() -> int:
 
 
 func _toggle_aspect(aspect_id: String) -> void:
+	_focus_hint = "aspect:%s" % aspect_id
 	if aspect_id in _aspects:
 		_aspects.erase(aspect_id)
 	elif _aspects.size() < 2:
@@ -244,6 +290,7 @@ func _toggle_aspect(aspect_id: String) -> void:
 
 
 func _toggle_fragment(fragment_id: String) -> void:
+	_focus_hint = "fragment:%s" % fragment_id
 	if fragment_id in _fragments:
 		_fragments.erase(fragment_id)
 	elif _fragments.size() < 2:

@@ -7,6 +7,8 @@ var _stock: Array[ItemInstance] = []
 var _prices: Array[int] = []
 var _list: VBoxContainer
 var _shards: Label
+var _buy_buttons: Array[Button] = []
+var _focus_index := 0
 
 
 func _build() -> void:
@@ -27,6 +29,7 @@ func refresh() -> void:
 		_roll_stock()
 	_shards.text = "Ember Shards: %d" % GameState.profile.shards
 	UIKit.clear(_list)
+	_buy_buttons.clear()
 	for index in range(_stock.size()):
 		var item := _stock[index]
 		var row := PanelContainer.new()
@@ -45,6 +48,20 @@ func refresh() -> void:
 		buy.disabled = GameState.profile.shards < price
 		buy.pressed.connect(_buy.bind(index))
 		line.add_child(buy)
+		_buy_buttons.append(buy)
+	if visible:
+		focus_default()
+
+
+func focus_default() -> void:
+	var enabled: Array[Button] = []
+	for button in _buy_buttons:
+		if is_instance_valid(button) and not button.disabled:
+			enabled.append(button)
+	if enabled.is_empty():
+		super.focus_default()
+		return
+	enabled[clampi(_focus_index, 0, enabled.size() - 1)].grab_focus()
 
 
 func _roll_stock() -> void:
@@ -70,6 +87,7 @@ func _buy(index: int) -> void:
 		return
 	GameState.profile.inventory.add(_stock[index])
 	EventBus.notify.emit("Purchased %s" % _stock[index].display_name())
+	_focus_index = index
 	_stock.remove_at(index)
 	_prices.remove_at(index)
 	SaveSystem.save_game()

@@ -26,9 +26,8 @@ the game. One increment = one detailed plan.
   verification gate.
 - **Missing:** a packaged build (export templates are not installed on this machine), a
   second destination, activity modifiers, 2- and 4-piece set bonuses, crafting/materials,
-  targeted farming, questlines, alternate modes, element glyph coding, a subtitle channel
-  (there are no voiced barks yet), gamepad focus in the screens outside the loadout, and
-  any narrative beyond mission text.
+  targeted farming, set bonuses, questlines, alternate modes, element glyph coding, a
+  subtitle channel (there are no voiced barks yet), and any narrative beyond mission text.
 
 ## How to use this document
 
@@ -105,10 +104,15 @@ enforced on equip; the seven stats aggregate with a favoured tier per class and 
 cooldowns, movement, resistance and ability energy; rarity Common–Exotic, power 1–60,
 seeded power/rarity/perk rolls, infusion through a single `GameState.infuse` path, boss and
 mission drops, compare/equip/infuse in the loadout screen, and keyboard/gamepad focus
-navigation for it. Verified headless (301 checks) and in render frames.
+navigation for the loadout, pause, subclass and vendor screens. Verified headless (324
+checks) and in render frames.
 
-**Remaining:** set bonuses, crafting/materials and targeted farming (increment 5), exotic
-weapon acquisition sources, and focus navigation in the non-loadout screens.
+Reviewed after delivery: one armour power-scale formula, one random-affix path, class
+checks only in the profile, and the unused normal-armour set-perk data dropped (per-piece
+wiring would have stacked one perk four times).
+
+**Remaining:** set bonuses (which bring their own data), crafting/materials and targeted
+farming (increment 5), and exotic weapon acquisition sources.
 
 **Depends on:** 1. **Size:** M (delivered before 2 at the user's direction).
 

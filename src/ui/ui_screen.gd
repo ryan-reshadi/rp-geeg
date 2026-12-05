@@ -64,6 +64,13 @@ func refresh() -> void:
 
 
 ## Focus the first usable control so arrow keys and the d-pad work immediately.
+## Gamepad back closes the screen; keyboard Esc is handled by the HUD's pause action.
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventJoypadButton and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+
+
 func focus_default() -> void:
 	var target := _first_button(body)
 	if target != null:

@@ -23,6 +23,7 @@ func _ready() -> void:
 	await _test_gear_progression()
 	await _test_gear_in_combat()
 	await _test_focus_navigation()
+	await _test_screen_focus()
 	_test_save()
 	_test_camera()
 	print("TESTS: %d checks, %d failures" % [checks, failures])
@@ -499,6 +500,21 @@ func _test_gear_progression() -> void:
 
 	# Exotic perks are real modifiers, not flavour text.
 	var exotic_weapon := GearDB.make_weapon("whisperstep_blades", 20, 4)
+	var set_armor := GearDB.get_armor("mage_ashweave_chest")
+	check(set_armor != null and set_armor.perk_id == "", "normal armour advertises no set perk")
+	var stray_set_perks := 0
+	for set_data in GearDB.ARMOR_SETS:
+		if set_data.has("perk"):
+			stray_set_perks += 1
+	check(stray_set_perks == 0, "no half-wired set perk data remains")
+	var exotic_armor_def := GearDB.get_armor("exotic_sundered_halo")
+	check(exotic_armor_def != null and exotic_armor_def.perk_id == "sundered_halo", "exotic armour keeps its defining perk")
+	var min_rng := RandomNumberGenerator.new()
+	min_rng.seed = 5
+	var promoted := GearDB.random_weapon("mage", "primary", 10, min_rng, 2)
+	check(promoted != null and promoted.rarity >= 2, "a requested minimum rarity is respected")
+	check(promoted != null and promoted.perk_ids.size() > 0, "a promoted weapon still rolls perks")
+
 	check(exotic_weapon.rarity == 4 and "whisper_freeze" in exotic_weapon.perk_ids, "exotic weapons carry their perk")
 	var rogue := PlayerProfile.new()
 	rogue.class_id = "rogue"
@@ -568,7 +584,8 @@ func _test_gear_progression() -> void:
 	await get_tree().physics_frame
 	check(drop_profile.inventory.items.size() > items_before, "a boss-grade kill drops loot into the inventory")
 	check(_loot_events >= 1, "the loot signal fires for a kill")
-	boss_kill.queue_free()
+	if is_instance_valid(boss_kill):
+		boss_kill.queue_free()
 	await get_tree().physics_frame
 
 
@@ -687,6 +704,9 @@ func _push_ui(action: String) -> void:
 
 
 func _test_focus_navigation() -> void:
+	# Screens save on equip/infuse; tests must never touch the real profile file.
+	var previous_save_path := SaveSystem.save_path
+	SaveSystem.save_path = "user://test_inventory_focus.json"
 	var profile := PlayerProfile.new()
 	profile.class_id = "mage"
 	profile.subclass_id = "mage_fire"
@@ -742,6 +762,70 @@ func _test_focus_navigation() -> void:
 	await get_tree().process_frame
 	hud.queue_free()
 	await get_tree().process_frame
+	SaveSystem.save_path = previous_save_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_inventory_focus.json"))
+
+
+func _test_screen_focus() -> void:
+	var previous_save_path := SaveSystem.save_path
+	SaveSystem.save_path = "user://test_screen_focus.json"
+	var profile := PlayerProfile.new()
+	profile.class_id = "mage"
+	profile.subclass_id = "mage_fire"
+	profile.ensure_valid()
+	GearDB.starter_loadout(profile)
+	profile.shards = 5000
+	GameState.profile = profile
+
+	var hud := HUD.new()
+	hud.setup(self, null)
+	add_child(hud)
+	await get_tree().process_frame
+
+	hud.open_screen("pause")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var pause := hud.screens.get("pause") as PauseScreen
+	check(pause != null, "the pause screen mounts")
+	var pause_focus := get_viewport().gui_get_focus_owner()
+	check(pause_focus is Button, "pause focuses a control")
+	_push_ui("ui_down")
+	await get_tree().process_frame
+	check(get_viewport().gui_get_focus_owner() != pause_focus, "pause focus moves with the d-pad")
+	hud.close_screen()
+	await get_tree().process_frame
+
+	hud.open_screen("subclass")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var subclass_screen := hud.screens.get("subclass") as SubclassScreen
+	check(subclass_screen != null, "the subclass screen mounts")
+	check(get_viewport().gui_get_focus_owner() is Button, "subclass focuses a control")
+	subclass_screen.call("_pick_subclass", "mage_ice")
+	await get_tree().process_frame
+	var element_button: Button = subclass_screen._element_buttons.get("mage_ice")
+	check(element_button != null and get_viewport().gui_get_focus_owner() == element_button, "subclass keeps focus after a rebuild")
+	hud.close_screen()
+	await get_tree().process_frame
+
+	hud.open_screen("vendor")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var vendor := hud.screens.get("vendor") as VendorScreen
+	check(vendor != null, "the vendor screen mounts")
+	var buy := get_viewport().gui_get_focus_owner() as Button
+	check(buy != null and buy.text.begins_with("Buy"), "vendor focuses a purchase")
+	var item_count := profile.inventory.items.size()
+	_push_ui("ui_accept")
+	await get_tree().process_frame
+	check(profile.inventory.items.size() == item_count + 1, "gamepad accept buys from the vendor")
+	check(get_viewport().gui_get_focus_owner() is Button, "vendor restores focus after a purchase")
+	hud.close_screen()
+	await get_tree().process_frame
+	hud.queue_free()
+	await get_tree().process_frame
+	SaveSystem.save_path = previous_save_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_screen_focus.json"))
 
 
 func _test_save() -> void:
