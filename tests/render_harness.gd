@@ -5,6 +5,19 @@ extends Node
 
 const OUT_DIR := "res://tools/render_frames"
 
+## When each super looks its best after activation (roaming ticks and immediate stages).
+const SUPER_DELAY := {
+	"cinder_crown": 0.6,
+	"arc_tempest": 0.75,
+	"frost_chorus": 1.05,
+	"molten_colossus": 1.0,
+	"voltaic_bulwark": 0.9,
+	"glacier_tomb": 1.45,
+	"solar_waltz": 0.55,
+	"tempest_step": 0.75,
+	"shatterpoint": 0.5,
+}
+
 var main: Node3D = null
 var player: Player = null
 var hud: HUD = null
@@ -35,6 +48,9 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--hub-only"):
 		get_tree().quit(0)
 		return
+
+	# --- every class and every super ---------------------------------------
+	await _class_gallery()
 
 	# --- interface ---------------------------------------------------------
 	await _screen("inventory", "03_ui_inventory")
@@ -107,6 +123,105 @@ func _screen(screen_name: String, label: String) -> void:
 	await _capture(label)
 	hud.close_screen()
 	await _wait(0.15)
+
+
+func _class_gallery() -> void:
+	_spawn_dummies()
+	await _set_subclass("tank", "tank_fire")
+	await _wait(0.35)
+	await _capture("20_tank_body")
+	await _set_subclass("rogue", "rogue_fire")
+	await _wait(0.35)
+	await _capture("21_rogue_body")
+
+	var index := 30
+	for class_id in ["mage", "tank", "rogue"]:
+		for subclass in ContentDB.subclasses_for_class(class_id):
+			await _set_subclass(class_id, subclass.id)
+			player.super_meter = 100.0
+			player.abilities.use_super()
+			await _wait(float(SUPER_DELAY.get(subclass.super_id, 0.6)))
+			await _capture("%02d_super_%s" % [index, subclass.super_id])
+			index += 1
+			_finish_super()
+			await _wait(0.25)
+
+	_clear_gallery()
+	await _set_subclass("mage", "mage_fire")
+	await _wait(0.3)
+
+
+func _set_subclass(class_id: String, subclass_id: String) -> void:
+	_finish_super()
+	if GameState.profile == null:
+		return
+	GameState.profile.class_id = class_id
+	GameState.profile.subclass_id = subclass_id
+	GameState.profile.aspects.clear()
+	GameState.profile.fragments.clear()
+	GameState.profile.ensure_valid()
+	# Give the gallery a class weapon even if this save never bought one.
+	if GameState.profile.inventory.best_item_for("primary", class_id) == null:
+		var primaries := GearDB.weapons_for(class_id, "primary")
+		if not primaries.is_empty():
+			GameState.profile.inventory.add(GearDB.make_weapon(primaries[0].id, 4, 0))
+	if GameState.profile.inventory.best_item_for("secondary", class_id) == null:
+		var secondaries := GearDB.weapons_for(class_id, "secondary")
+		if not secondaries.is_empty():
+			GameState.profile.inventory.add(GearDB.make_weapon(secondaries[0].id, 4, 0))
+	GameState.profile.inventory.autoequip(class_id)
+	player.refresh_stats()
+	player.rebuild_weapon_mesh()
+	player.hover = false
+	player.speed_bonus = 0.0
+	player.stealth = 0.0
+	player.super_meter = 100.0
+	player.i_frames = 4.0
+	player.global_position = Vector3(0, 1.6, 8.5)
+	player.velocity = Vector3.ZERO
+	player.yaw = 0.0
+	player.pitch = -0.1
+	player.rotation.y = 0.0
+	player.camera_rig.set_pitch(-0.1)
+	_set_first_person(false)
+	player.model.visible = true
+	await _wait(0.2)
+
+
+func _finish_super() -> void:
+	var active := player.abilities.active_super
+	if active != null and is_instance_valid(active) and active.active:
+		active.finish()
+
+
+func _spawn_dummies() -> void:
+	var base := ContentDB.get_enemy("husk")
+	if base == null:
+		return
+	var def := base.duplicate() as EnemyDef
+	# Immobile, unkillable targets so all nine supers have something to hit.
+	def.health = 999999.0
+	def.speed = 0.0
+	def.poise = 999999.0
+	def.shield = 0.0
+	def.damage = 0.0
+	for offset in [
+		Vector3(0, 0, 3.6), Vector3(-2.6, 0, 4.8), Vector3(2.6, 0, 4.8),
+		Vector3(-1.2, 0, 6.4), Vector3(1.2, 0, 6.4),
+	]:
+		var dummy := Enemy.new()
+		dummy.setup(def, 1.0)
+		player.get_parent().add_child(dummy)
+		dummy.global_position = offset
+		dummy.set_target(player)
+
+
+func _clear_gallery() -> void:
+	for node in get_tree().get_nodes_in_group("enemies"):
+		node.queue_free()
+	for child in player.get_parent().get_children():
+		if child.name == "IceWall" or child.name == "FrostFloor":
+			child.queue_free()
 
 
 func _set_first_person(value: bool) -> void:
