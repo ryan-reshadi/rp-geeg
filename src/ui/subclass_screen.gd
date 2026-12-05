@@ -124,25 +124,37 @@ func _build_detail() -> void:
 	_add_block("Grenade — %s" % subclass.grenade_name, subclass.grenade_desc)
 
 	_detail_column.add_child(UIKit.spacer(4))
-	_detail_column.add_child(UIKit.label("Aspects · pick 2 of 3", 15, UIKit.MUTED))
+	# Two pools side by side keep the whole screen above the fold.
+	var pools := HBoxContainer.new()
+	pools.add_theme_constant_override("separation", 24)
+	_detail_column.add_child(pools)
+
+	var aspect_column := VBoxContainer.new()
+	aspect_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	aspect_column.add_theme_constant_override("separation", 6)
+	pools.add_child(aspect_column)
+	aspect_column.add_child(UIKit.label("Aspects · pick 2 of 3", 15, UIKit.MUTED))
 	for aspect in subclass.aspects:
 		var button := UIKit.button(aspect.display_name)
 		button.toggle_mode = true
 		button.button_pressed = aspect.id in _aspects
 		button.tooltip_text = aspect.description
 		button.pressed.connect(_toggle_aspect.bind(aspect.id))
-		_detail_column.add_child(button)
-		_detail_column.add_child(UIKit.muted(aspect.description))
+		aspect_column.add_child(button)
+		aspect_column.add_child(UIKit.muted(aspect.description))
 
-	_detail_column.add_child(UIKit.spacer(4))
-	_detail_column.add_child(UIKit.label("Fragments · pick 2 of 3", 15, UIKit.MUTED))
+	var fragment_column := VBoxContainer.new()
+	fragment_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fragment_column.add_theme_constant_override("separation", 6)
+	pools.add_child(fragment_column)
+	fragment_column.add_child(UIKit.label("Fragments · pick 2 of 3", 15, UIKit.MUTED))
 	for fragment in ContentDB.fragments_for_element(subclass.element):
-		var button := UIKit.button(fragment.display_name)
-		button.toggle_mode = true
-		button.button_pressed = fragment.id in _fragments
-		button.pressed.connect(_toggle_fragment.bind(fragment.id))
-		_detail_column.add_child(button)
-		_detail_column.add_child(UIKit.muted(fragment.description))
+		var fragment_button := UIKit.button(fragment.display_name)
+		fragment_button.toggle_mode = true
+		fragment_button.button_pressed = fragment.id in _fragments
+		fragment_button.pressed.connect(_toggle_fragment.bind(fragment.id))
+		fragment_column.add_child(fragment_button)
+		fragment_column.add_child(UIKit.muted(fragment.description))
 
 
 func _add_block(title: String, description: String) -> void:

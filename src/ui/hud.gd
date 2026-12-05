@@ -103,9 +103,9 @@ func _build() -> void:
 	objective_label = UIKit.label("Emberfall Bastion", 17, UIKit.TEXT)
 	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective_label.anchor_left = 0.5
-	objective_label.anchor_right = 1.0
+	objective_label.anchor_right = 0.5
 	objective_label.offset_left = -320
-	objective_label.offset_right = 0
+	objective_label.offset_right = 320
 	objective_label.offset_top = 22
 	objective_label.offset_bottom = 52
 	_root.add_child(objective_label)
@@ -113,9 +113,9 @@ func _build() -> void:
 	# --- Boss bar (under objective) -----------------------------------------
 	boss_panel = UIKit.panel(Color(0.05, 0.03, 0.06, 0.82), UIKit.DANGER)
 	boss_panel.anchor_left = 0.5
-	boss_panel.anchor_right = 1.0
+	boss_panel.anchor_right = 0.5
 	boss_panel.offset_left = -300
-	boss_panel.offset_right = 0
+	boss_panel.offset_right = 300
 	boss_panel.offset_top = 58
 	boss_panel.offset_bottom = 120
 	boss_panel.visible = false
@@ -150,8 +150,8 @@ func _build() -> void:
 	toast_box.anchor_right = 1.0
 	toast_box.offset_left = -340
 	toast_box.offset_right = -28
-	toast_box.offset_top = 140
-	toast_box.offset_bottom = 400
+	toast_box.offset_top = 168
+	toast_box.offset_bottom = 460
 	toast_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	toast_box.add_theme_constant_override("separation", 6)
 	_root.add_child(toast_box)
@@ -306,6 +306,10 @@ func _on_mission_completed(_mission_id: String) -> void:
 func _toast(text: String, color: Color = UIKit.TEXT) -> void:
 	if toast_box == null:
 		return
+	while toast_box.get_child_count() >= 4:
+		var oldest := toast_box.get_child(0)
+		toast_box.remove_child(oldest)
+		oldest.queue_free()
 	var label := UIKit.label(text, 14, color)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -314,9 +318,10 @@ func _toast(text: String, color: Color = UIKit.TEXT) -> void:
 	timer.timeout.connect(_expire_toast.bind(label))
 
 
-func _expire_toast(label: Label) -> void:
-	if is_instance_valid(label):
-		label.queue_free()
+func _expire_toast(node) -> void:
+	# The label may already have been dropped by the cap, so this cannot be typed.
+	if is_instance_valid(node):
+		node.queue_free()
 
 
 func _on_loot_dropped(item) -> void:
@@ -356,6 +361,8 @@ func open_screen(name: String) -> void:
 		(screens[key] as UIScreen).visible = false
 	var screen: UIScreen = screens[name]
 	screen.visible = true
+	# The in-world HUD must not show through the dimmed backdrop.
+	_root.visible = false
 	current_screen = name
 	GameState.set_ui_open(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -366,8 +373,9 @@ func close_screen() -> void:
 	for key in screens.keys():
 		(screens[key] as UIScreen).visible = false
 	current_screen = ""
+	_root.visible = true
 	GameState.set_ui_open(false)
-	if not GameState.ui_open:
+	if not GameState.ui_open and GameState.wants_mouse_capture():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

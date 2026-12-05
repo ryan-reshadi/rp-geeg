@@ -36,9 +36,18 @@ func setup(hud_ref: HUD) -> void:
 
 	var panel := UIKit.panel()
 	margin.add_child(panel)
+
+	# Screens taller than the window scroll instead of clipping their footer away.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.add_child(scroll)
+
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 12)
-	panel.add_child(body)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
 	_build()
 
 
