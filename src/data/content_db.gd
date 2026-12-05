@@ -378,7 +378,7 @@ func _build_enemies() -> void:
 	_add_enemy("brute", "Cinder Brute", "brute", 265.0, 0.0, Elements.NONE, 27.0, Elements.FIRE, 3.1, 2.9, 2.1, 65.0, 55, Color("#7a4a35"), Elements.color_of(Elements.FIRE), 1.3, false, false)
 	_add_enemy("seer", "Storm Seer", "caster", 95.0, 40.0, Elements.LIGHTNING, 18.0, Elements.LIGHTNING, 3.5, 15.0, 2.4, 10.0, 40, Color("#3f4a66"), Elements.color_of(Elements.LIGHTNING), 1.0, false, true)
 	_add_enemy("elite_warden", "Glacier Warden", "elite", 430.0, 180.0, Elements.ICE, 30.0, Elements.ICE, 3.7, 2.8, 1.9, 90.0, 120, Color("#43536b"), Elements.color_of(Elements.ICE), 1.5, false, false)
-	_add_enemy("vault_warden", "Vault Warden", "boss", 2400.0, 420.0, Elements.LIGHTNING, 34.0, Elements.LIGHTNING, 4.0, 3.4, 1.5, 260.0, 900, Color("#4a3f5e"), Elements.color_of(Elements.LIGHTNING), 2.6, true, false)
+	_add_enemy("vault_warden", "Vault Warden", "boss", 2400.0, 420.0, Elements.LIGHTNING, 34.0, Elements.LIGHTNING, 4.0, 3.4, 1.5, 260.0, 900, Color("#6d5f8a"), Elements.color_of(Elements.LIGHTNING), 2.6, true, false)
 
 
 func _add_enemy(
