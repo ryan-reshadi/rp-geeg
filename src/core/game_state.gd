@@ -77,6 +77,23 @@ func spend_shards(amount: int) -> bool:
 	return true
 
 
+func infusion_cost(item: ItemInstance) -> int:
+	if item == null:
+		return 0
+	return 25 * maxi(item.power, 1)
+
+
+## Raises an owned item's power by one, spending Ember Shards. One path for UI and tests.
+func infuse(item: ItemInstance) -> bool:
+	if profile == null or item == null or item.power >= 60:
+		return false
+	var cost := infusion_cost(item)
+	if not spend_shards(cost):
+		return false
+	item.power = clampi(item.power + 1, 1, 60)
+	return true
+
+
 func start_mission(mission_id: String) -> void:
 	current_mission_id = mission_id
 	mission_active = true

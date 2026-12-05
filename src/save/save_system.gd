@@ -7,6 +7,8 @@ const SAVE_PATH := "user://profile.json"
 const BACKUP_PATH := "user://profile.backup.json"
 
 var last_error := ""
+## Defaults to the real save; tests point this at a scratch file.
+var save_path := SAVE_PATH
 
 
 func _ready() -> void:
@@ -17,7 +19,7 @@ func _ready() -> void:
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return FileAccess.file_exists(save_path)
 
 
 func save_game() -> bool:
@@ -28,7 +30,7 @@ func save_game() -> bool:
 		"saved_at": Time.get_datetime_string_from_system(),
 		"profile": GameState.profile.to_dict(),
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		last_error = "could not open save for writing"
 		return false
@@ -38,10 +40,10 @@ func save_game() -> bool:
 
 
 func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		GameState.reset_profile()
 		return false
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null:
 		last_error = "could not open save for reading"
 		GameState.reset_profile()
@@ -79,12 +81,12 @@ func _migrate(profile_data: Dictionary, from_version: int) -> Dictionary:
 
 
 func delete_save() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
+	if FileAccess.file_exists(save_path):
 		var backup := FileAccess.open(BACKUP_PATH, FileAccess.WRITE)
 		if backup != null:
-			backup.store_string(FileAccess.get_file_as_string(SAVE_PATH))
+			backup.store_string(FileAccess.get_file_as_string(save_path))
 			backup.close()
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
 
 func _on_mission_completed(_mission_id: String) -> void:

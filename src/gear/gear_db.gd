@@ -269,8 +269,16 @@ func armor_for(class_id: String) -> Array[ArmorDef]:
 	return result
 
 
-func roll_rarity(power: int) -> int:
-	var roll := randf()
+func _randf(rng: RandomNumberGenerator) -> float:
+	return rng.randf() if rng != null else randf()
+
+
+func _randi(rng: RandomNumberGenerator, from: int, to: int) -> int:
+	return rng.randi_range(from, to) if rng != null else randi_range(from, to)
+
+
+func roll_rarity(power: int, rng: RandomNumberGenerator = null) -> int:
+	var roll := _randf(rng)
 	var exotic_chance := 0.02 if power >= 20 else 0.0
 	if roll < exotic_chance:
 		return 4
@@ -283,9 +291,13 @@ func roll_rarity(power: int) -> int:
 	return 0
 
 
-func make_weapon(weapon_id: String, power: int, rarity: int = -1) -> ItemInstance:
+func make_weapon(
+	weapon_id: String, power: int, rarity: int = -1, rng: RandomNumberGenerator = null
+) -> ItemInstance:
 	var definition := get_weapon(weapon_id)
-	var item := ItemInstance.roll(weapon_id, "weapon", power, rarity if rarity >= 0 else roll_rarity(power))
+	var item := ItemInstance.roll(
+		weapon_id, "weapon", power, rarity if rarity >= 0 else roll_rarity(power, rng), rng
+	)
 	if definition != null and definition.perk_id != "":
 		item.rarity = 4
 		item.perk_ids.append(definition.perk_id)
@@ -299,31 +311,54 @@ func make_weapon(weapon_id: String, power: int, rarity: int = -1) -> ItemInstanc
 	return item
 
 
-func make_armor(armor_id: String, power: int, rarity: int = -1) -> ItemInstance:
-	var item := ItemInstance.roll(armor_id, "armor", power, rarity if rarity >= 0 else roll_rarity(power))
-	if item.rarity >= 1 and item.perk_ids.is_empty():
+func make_armor(
+	armor_id: String, power: int, rarity: int = -1, rng: RandomNumberGenerator = null
+) -> ItemInstance:
+	var definition := get_armor(armor_id)
+	var item := ItemInstance.roll(
+		armor_id, "armor", power, rarity if rarity >= 0 else roll_rarity(power, rng), rng
+	)
+	if definition != null and definition.exotic and definition.perk_id != "":
+		# An exotic's defining perk is the reason to wear it; it is never a random roll.
+		item.rarity = 4
+		item.perk_ids.append(definition.perk_id)
+	elif item.rarity >= 1 and item.perk_ids.is_empty():
 		var pool := ["vitality_weave", "bulwark_plate", "arc_battery", "emberblood", "swiftstep"]
 		item.perk_ids.append(pool[item.instance_id % pool.size()])
 	return item
 
 
-func random_weapon(class_id: String, slot: String, power: int) -> ItemInstance:
+## Promoted rewards keep their rolled identity but still need affixes.
+func ensure_perks(item: ItemInstance) -> void:
+	if item == null or item.rarity < 1 or not item.perk_ids.is_empty():
+		return
+	var pool := ["kindling_grip", "conductors_mark", "rime_harvest", "swiftstep", "overcharge_core", "shatterglass"]
+	var count := 1 if item.rarity < 3 else 2
+	for index in range(count):
+		var perk_id: String = pool[(item.instance_id + index) % pool.size()]
+		if perk_id not in item.perk_ids:
+			item.perk_ids.append(perk_id)
+
+
+func random_weapon(
+	class_id: String, slot: String, power: int, rng: RandomNumberGenerator = null
+) -> ItemInstance:
 	var options := weapons_for(class_id, slot)
 	if options.is_empty():
 		return null
-	var definition: WeaponDef = options[randi_range(0, options.size() - 1)]
-	return make_weapon(definition.id, clampi(power + randi_range(-2, 2), 1, 60))
+	var definition: WeaponDef = options[_randi(rng, 0, options.size() - 1)]
+	return make_weapon(definition.id, clampi(power + _randi(rng, -2, 2), 1, 60), -1, rng)
 
 
-func random_armor(class_id: String, power: int) -> ItemInstance:
+func random_armor(class_id: String, power: int, rng: RandomNumberGenerator = null) -> ItemInstance:
 	var options := armor_for(class_id)
 	if options.is_empty():
 		return null
-	var definition: ArmorDef = options[randi_range(0, options.size() - 1)]
-	return make_armor(definition.id, clampi(power + randi_range(-2, 2), 1, 60))
+	var definition: ArmorDef = options[_randi(rng, 0, options.size() - 1)]
+	return make_armor(definition.id, clampi(power + _randi(rng, -2, 2), 1, 60), -1, rng)
 
 
-func exotic_for(class_id: String) -> ItemInstance:
+func exotic_for(class_id: String, rng: RandomNumberGenerator = null) -> ItemInstance:
 	var options: Array[ArmorDef] = []
 	for piece in armor.values():
 		var definition := piece as ArmorDef
@@ -331,8 +366,8 @@ func exotic_for(class_id: String) -> ItemInstance:
 			options.append(definition)
 	if options.is_empty():
 		return null
-	var chosen: ArmorDef = options[randi_range(0, options.size() - 1)]
-	return make_armor(chosen.id, randi_range(18, 30), 4)
+	var chosen: ArmorDef = options[_randi(rng, 0, options.size() - 1)]
+	return make_armor(chosen.id, _randi(rng, 18, 30), 4, rng)
 
 
 ## Starting kit: one primary, one secondary and four pieces of class armor.

@@ -2,7 +2,8 @@ class_name PlayerStats
 extends RefCounted
 
 ## Derived stats: armor stats + class/subclass/aspect/fragment/perk modifiers.
-## Tiers of 10 mirror Destiny's stat wheels: each tier is a visible step.
+## Tiers of 10 mirror Destiny's stat wheels: each tier is a visible step. A class's
+## favoured stat gains one tier, and the equipped weapons contribute weight and guard.
 
 const STAT_KEYS := ["health", "armor", "mobility", "recovery", "discipline", "strength", "intellect"]
 const STAT_LABELS := {
@@ -46,6 +47,11 @@ static func build(profile: PlayerProfile) -> PlayerStats:
 					var base := float(armor.stats.get(key, 0))
 					if base > 0.0:
 						stats.values[key] = int(stats.values[key]) + roundi(base * scale)
+		elif item.kind == "weapon":
+			var weapon := item.definition() as WeaponDef
+			if weapon != null:
+				stats.modifiers["equip_weight"] = float(stats.modifiers.get("equip_weight", 0.0)) + weapon.weight
+				stats.modifiers["guard_resist"] = float(stats.modifiers.get("guard_resist", 0.0)) + weapon.guard * 0.001
 		for perk in item.perks():
 			stats.merge_modifiers(perk.modifiers)
 
@@ -73,8 +79,23 @@ func merge_modifiers(source: Dictionary) -> void:
 			modifiers[key_string] = float(modifiers.get(key_string, 0.0)) + float(source[key])
 
 
-func tier(stat: String) -> int:
+func favoured(stat: String) -> bool:
+	return class_def != null and class_def.favored_stat == stat
+
+
+## The class's favoured stat counts one tier higher once it has any real investment.
+func favoured_bonus(stat: String) -> int:
+	if favoured(stat) and float(values.get(stat, 0)) >= 10.0:
+		return 1
+	return 0
+
+
+func raw_tier(stat: String) -> int:
 	return clampi(int(floor(float(values.get(stat, 0)) / 10.0)), 0, 10)
+
+
+func tier(stat: String) -> int:
+	return clampi(raw_tier(stat) + favoured_bonus(stat), 0, 10)
 
 
 func mod(key: String, default_value: float = 0.0) -> float:
@@ -91,12 +112,22 @@ func max_health() -> float:
 
 func damage_resist() -> float:
 	var resist := float(tier("armor")) * 0.022
-	resist += mod("damage_resist")
+	resist += mod("damage_resist") + mod("guard_resist")
 	return clampf(resist, 0.0, 0.75)
 
 
+func equip_weight() -> float:
+	return mod("equip_weight")
+
+
+func guard_value() -> float:
+	return mod("guard_resist") * 1000.0
+
+
 func move_speed_mult() -> float:
-	return 1.0 + float(tier("mobility")) * 0.012 + mod("move_speed")
+	var speed := 1.0 + float(tier("mobility")) * 0.012 + mod("move_speed")
+	speed -= equip_weight() * 0.0035
+	return clampf(speed, 0.72, 1.75)
 
 
 func regen_delay() -> float:
@@ -122,6 +153,11 @@ func cooldown_mult(kind: String) -> float:
 			return clampf(1.0 - float(tier("intellect")) * 0.035 + mod("super_cooldown"), 0.45, 1.60)
 		_:
 			return 1.0
+
+
+## Discipline and Intellect both feed energy refunds; gear perks can add more.
+func ability_energy_mult() -> float:
+	return 1.0 + float(tier("discipline")) * 0.012 + float(tier("intellect")) * 0.012 + mod("ability_energy")
 
 
 func weapon_damage_mult() -> float:

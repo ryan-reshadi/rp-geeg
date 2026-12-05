@@ -338,6 +338,7 @@ func _on_died() -> void:
 	if drop != null and GameState.profile != null:
 		GameState.profile.inventory.add(drop)
 		EventBus.loot_dropped.emit(drop)
+		EventBus.loot_dropped.emit(drop)
 	EventBus.enemy_died.emit(self, xp_value)
 	died.emit(self)
 	queue_free()

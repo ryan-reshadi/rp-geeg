@@ -20,13 +20,19 @@ var perk_ids: Array[String] = []
 var instance_id := 0
 
 
-static func roll(def_id_in: String, kind_in: String, power_in: int, rarity_in: int) -> ItemInstance:
+static func roll(
+	def_id_in: String,
+	kind_in: String,
+	power_in: int,
+	rarity_in: int,
+	rng: RandomNumberGenerator = null
+) -> ItemInstance:
 	var item := ItemInstance.new()
 	item.def_id = def_id_in
 	item.kind = kind_in
 	item.power = clampi(power_in, 1, 60)
 	item.rarity = clampi(rarity_in, 0, 4)
-	item.instance_id = randi_range(1, 2147483000)
+	item.instance_id = rng.randi_range(1, 2147483000) if rng != null else randi_range(1, 2147483000)
 	return item
 
 
