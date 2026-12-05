@@ -1,7 +1,7 @@
 # Elemental Melee RPG — long-term content roadmap
 
-Status: planning only. Nothing here is approved for implementation until a detailed plan
-for one increment is written and accepted.
+Status: increment 1 (shipping spine) is built. Everything after it is planning only: no
+further increment is approved until a detailed plan for it is written and accepted.
 
 This is the coarse map of what comes after the vertical slice. It exists so that any single
 segment can be turned into a detailed, buildable plan later without re-deciding the shape of
@@ -20,9 +20,10 @@ the game. One increment = one detailed plan.
 - **Systems:** local save with migration, vendor, mission board, HUD, loadout, subclass
   screen, pause/settings, procedural art, a real-renderer capture harness and a headless
   verification gate.
-- **Missing entirely:** audio, an exported build, a second destination, activity modifiers,
-  crafting, questlines, alternate modes, controller/key rebinding, most accessibility, and
-  any narrative beyond mission text.
+- **Missing:** a packaged build (export templates are not installed on this machine), a
+  second destination, activity modifiers, crafting, questlines, alternate modes, element
+  glyph coding, a subtitle channel (there are no voiced barks yet), and any narrative
+  beyond mission text.
 
 ## How to use this document
 
@@ -76,6 +77,12 @@ installed); audio bus layout with music and SFX for hub, mission, boss and UI; a
 pass over existing abilities; input rebinding and controller support; accessibility basics
 beyond the current shake/FOV toggles (damage-flash intensity, element-coded shapes as well
 as colours, subtitle channel for barks).
+
+**Status:** shipped — procedural audio with Music/SFX/UI buses, event-driven SFX and two
+tracks; keyboard, mouse and gamepad rebinding saved per profile; right-stick look; reduce
+motion, damage-flash intensity and named elemental shields; export preset and
+`tools/build_windows.sh` (packaging still needs export templates). Element glyph coding and
+the subtitle channel wait for an accessibility pass with voiced barks.
 
 **Depends on:** nothing. **Size:** M.
 

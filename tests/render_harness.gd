@@ -58,6 +58,7 @@ func _ready() -> void:
 	await _screen("missions", "05_ui_missions")
 	await _screen("vendor", "06_ui_vendor")
 	await _screen("pause", "07_ui_pause")
+	await _screen_scrolled("pause", "07b_ui_pause_controls", 820)
 
 	# --- mission -----------------------------------------------------------
 	main.start_mission("cinder_vault")
@@ -120,6 +121,18 @@ func _capture(label: String) -> void:
 func _screen(screen_name: String, label: String) -> void:
 	hud.open_screen(screen_name)
 	await _wait(0.45)
+	await _capture(label)
+	hud.close_screen()
+	await _wait(0.15)
+
+
+func _screen_scrolled(screen_name: String, label: String, offset: int) -> void:
+	hud.open_screen(screen_name)
+	await _wait(0.45)
+	var screen := hud.screens.get(screen_name) as UIScreen
+	if screen != null and screen.scroll != null:
+		screen.scroll.scroll_vertical = offset
+	await _wait(0.35)
 	await _capture(label)
 	hud.close_screen()
 	await _wait(0.15)

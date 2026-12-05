@@ -6,6 +6,7 @@ extends Node3D
 var checks := 0
 var failures := 0
 var _encounter_cleared := false
+var _mission_started_id := ""
 
 
 func _ready() -> void:
@@ -17,6 +18,7 @@ func _ready() -> void:
 	await _test_combat()
 	await _test_mission_flow()
 	await _test_supers()
+	_test_shipping_spine()
 	_test_save()
 	_test_camera()
 	print("TESTS: %d checks, %d failures" % [checks, failures])
@@ -245,6 +247,74 @@ func _test_supers() -> void:
 		await get_tree().physics_frame
 	check(player.hover == false, "hover state resets after supers end")
 	player.queue_free()
+
+
+func _on_mission_started(mission_id: String) -> void:
+	_mission_started_id = mission_id
+
+
+func _test_shipping_spine() -> void:
+	for bus_name in ["Music", "SFX", "UI"]:
+		check(AudioServer.get_bus_index(bus_name) >= 0, "audio bus %s exists" % bus_name)
+	check(Audio.has_stream("hit") and Audio.has_stream("heavy"), "impact sounds are synthesized")
+	check(Audio.has_stream("music_hub") and Audio.has_stream("music_mission"), "music tracks are synthesized")
+	var hit_stream := Audio._streams.get("hit") as AudioStreamWAV
+	check(hit_stream != null and hit_stream.data.size() > 0, "hit stream carries samples")
+
+	var settings := GameState.settings()
+	for key in ["music_volume", "sfx_volume", "reduce_motion", "hit_flash", "stick_sensitivity", "bindings"]:
+		check(settings.has(key), "settings has %s" % key)
+
+	for entry in GameInput.REBIND_ACTIONS:
+		check(InputMap.has_action(str(entry[0])), "action %s is registered" % entry[0])
+	var pad_events := 0
+	for event in InputMap.action_get_events("jump"):
+		if event is InputEventJoypadButton:
+			pad_events += 1
+	check(pad_events > 0, "jump has a gamepad binding")
+	for entry in GameInput.REBIND_ACTIONS:
+		var action := str(entry[0])
+		if GameInput.KEY_BINDINGS.has(action):
+			var expected := OS.get_keycode_string(GameInput.KEY_BINDINGS[action][0])
+			check(GameInput.describe_binding(action) == expected, "%s shows %s" % [action, expected])
+
+	var original := GameInput.describe_binding("jump")
+	var rebind := InputEventKey.new()
+	rebind.physical_keycode = KEY_G
+	GameInput.set_binding("jump", rebind)
+	check(GameInput.describe_binding("jump") == "G", "rebinding replaces the key")
+	var saved := {"jump": GameInput.serialize_binding(rebind)}
+	GameInput.reset_to_defaults()
+	check(GameInput.describe_binding("jump") == original, "reset restores defaults")
+	GameInput.apply_overrides(saved)
+	check(GameInput.describe_binding("jump") == "G", "saved binding applies at boot")
+	GameInput.reset_to_defaults()
+
+	settings["reduce_motion"] = true
+	HitStop.request(0.2)
+	check(is_equal_approx(Engine.time_scale, 1.0), "reduce motion disables hit-stop")
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player != null:
+		player.camera_rig.shake_enabled = true
+		player.camera_rig.shake(0.4)
+		check(player.camera_rig.shake_strength == 0.0, "reduce motion disables shake")
+	settings["reduce_motion"] = false
+
+	var profile := PlayerProfile.new()
+	profile.settings["bindings"] = {"jump": {"type": "key", "index": KEY_G}}
+	var restored := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(profile.to_dict())))
+	check(restored.settings.get("bindings", {}).has("jump"), "bindings survive a save round trip")
+
+	check(Audio.current_track() == "hub", "the hub track is playing at boot")
+	EventBus.mission_started.connect(_on_mission_started)
+	GameState.start_mission("cinder_vault")
+	check(_mission_started_id == "cinder_vault", "starting a mission announces it")
+	check(Audio.current_track() == "mission", "starting a mission switches the music")
+	GameState.mission_active = false
+	GameState.current_mission_id = ""
+
+	check(FileAccess.file_exists("res://export_presets.cfg"), "export preset exists")
+	check(FileAccess.file_exists("res://tools/build_windows.sh"), "build script exists")
 
 
 func _test_save() -> void:
