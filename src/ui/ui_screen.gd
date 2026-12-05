@@ -1,0 +1,55 @@
+class_name UIScreen
+extends Control
+
+## Base for every full-screen interface: dimmed backdrop, centred panel, close handling.
+
+const BACKDROP_PATH := "res://assets/ui/key_art.jpg"
+
+var hud: HUD = null
+var body: VBoxContainer = null
+
+
+func setup(hud_ref: HUD) -> void:
+	hud = hud_ref
+	UIKit.full_rect(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+
+	var backdrop := UIKit.texture_rect(BACKDROP_PATH, Vector2.ZERO, 0.5)
+	UIKit.full_rect(backdrop)
+	add_child(backdrop)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.015, 0.04, 0.78)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	UIKit.full_rect(dim)
+	add_child(dim)
+
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_PASS
+	margin.add_theme_constant_override("margin_left", 48)
+	margin.add_theme_constant_override("margin_right", 48)
+	margin.add_theme_constant_override("margin_top", 36)
+	margin.add_theme_constant_override("margin_bottom", 36)
+	UIKit.full_rect(margin)
+	add_child(margin)
+
+	var panel := UIKit.panel()
+	margin.add_child(panel)
+	body = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	panel.add_child(body)
+	_build()
+
+
+func _build() -> void:
+	pass
+
+
+func refresh() -> void:
+	pass
+
+
+func close() -> void:
+	if hud != null:
+		hud.close_screen()
