@@ -397,6 +397,7 @@ func open_screen(name: String) -> void:
 	GameState.set_ui_open(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	screen.refresh()
+	screen.focus_default()
 
 
 func close_screen() -> void:

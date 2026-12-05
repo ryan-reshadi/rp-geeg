@@ -41,6 +41,8 @@ func setup(hud_ref: HUD) -> void:
 	# Screens taller than the window scroll instead of clipping their footer away.
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Keyboard and gamepad focus keep their target on screen without a mouse.
+	scroll.follow_focus = true
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_child(scroll)
@@ -50,6 +52,7 @@ func setup(hud_ref: HUD) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	_build()
+	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _build() -> void:
@@ -58,6 +61,24 @@ func _build() -> void:
 
 func refresh() -> void:
 	pass
+
+
+## Focus the first usable control so arrow keys and the d-pad work immediately.
+func focus_default() -> void:
+	var target := _first_button(body)
+	if target != null:
+		target.grab_focus()
+
+
+func _first_button(node: Node) -> Button:
+	for child in node.get_children():
+		var button := child as Button
+		if button != null and button.visible and not button.disabled:
+			return button
+		var nested := _first_button(child)
+		if nested != null:
+			return nested
+	return null
 
 
 func close() -> void:

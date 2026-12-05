@@ -129,4 +129,5 @@ static func scroll_list(min_height: float = 300.0) -> ScrollContainer:
 	scroll.custom_minimum_size = Vector2(0, min_height)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	return scroll
