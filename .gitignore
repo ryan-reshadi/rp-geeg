@@ -4,3 +4,6 @@
 
 # Development render captures (tests/render_harness.gd)
 tools/render_frames/
+
+# Packaged builds (tools/build_windows.sh)
+build/
