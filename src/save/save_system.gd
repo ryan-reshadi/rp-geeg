@@ -7,6 +7,9 @@ const SAVE_PATH := "user://profile.json"
 const BACKUP_PATH := "user://profile.backup.json"
 
 var last_error := ""
+## True only when a real save file was read successfully. A first boot writes a
+## default profile, but that must not advertise Continue.
+var loaded_existing := false
 ## Defaults to the real save; tests point this at a scratch file.
 var save_path := SAVE_PATH
 
@@ -40,12 +43,14 @@ func save_game() -> bool:
 
 
 func load_game() -> bool:
-	if not FileAccess.file_exists(save_path):
+	loaded_existing = FileAccess.file_exists(save_path)
+	if not loaded_existing:
 		GameState.reset_profile()
 		return false
 	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null:
 		last_error = "could not open save for reading"
+		loaded_existing = false
 		GameState.reset_profile()
 		return false
 	var text := file.get_as_text()
@@ -53,15 +58,20 @@ func load_game() -> bool:
 	var parsed = JSON.parse_string(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		last_error = "save is not valid JSON"
+		loaded_existing = false
 		GameState.reset_profile()
 		return false
 	var data: Dictionary = parsed
 	var version := int(data.get("version", 1))
 	var profile_data: Dictionary = data.get("profile", {})
-	if version < PlayerProfile.SCHEMA_VERSION:
+	var migrated := version < PlayerProfile.SCHEMA_VERSION
+	if migrated:
 		profile_data = _migrate(profile_data, version)
 	GameState.boot(PlayerProfile.from_dict(profile_data))
 	GameInput.apply_overrides(GameState.settings().get("bindings", {}))
+	# Persist the migration immediately so the old gear stash does not come back.
+	if migrated:
+		save_game()
 	return true
 
 
@@ -91,6 +101,9 @@ func _migrate(profile_data: Dictionary, from_version: int) -> Dictionary:
 			data["reputation"] = {"glassfall": 0}
 		if not data.has("completed_missions"):
 			data["completed_missions"] = []
+	if from_version < 5:
+		if not data.has("character_name"):
+			data["character_name"] = "Wanderer"
 	return data
 
 

@@ -13,6 +13,7 @@ var _loot_events := 0
 func _ready() -> void:
 	await get_tree().process_frame
 	_test_content()
+	await _test_character_creation()
 	_test_gear()
 	_test_stats()
 	_test_status()
@@ -62,12 +63,107 @@ func _test_content() -> void:
 	check(Elements.multiplier(Elements.FIRE, Elements.FIRE) < 1.0, "matching element is resisted")
 
 
+func _test_character_creation() -> void:
+	var previous_profile := GameState.profile
+	var previous_location := GameState.location
+	var previous_save_path := SaveSystem.save_path
+	var previous_loaded := SaveSystem.loaded_existing
+	SaveSystem.save_path = "user://test_character_creation.json"
+	SaveSystem.loaded_existing = true
+
+	var basics := {"mage": "ashwood_staff", "tank": "recruits_greatsword", "rogue": "paired_shivs"}
+	for class_id in basics.keys():
+		var basic := GearDB.basic_weapon_for(class_id)
+		check(basic != null and basic.id == basics[class_id], "a basic weapon exists for %s" % class_id)
+		check(
+			basic != null and basic.class_id == class_id and basic.slot == "primary" and basic.basic,
+			"the %s basic weapon is class-locked and basic" % class_id
+		)
+		check(GearDB.weapons_for(class_id, "primary").find(basic) == -1, "basic weapons stay out of the loot pool")
+
+	var full := PlayerProfile.new()
+	full.class_id = "mage"
+	full.subclass_id = "mage_fire"
+	full.ensure_valid()
+	GearDB.full_loadout(full)
+	check(full.inventory.equipped_items().size() == 6, "the full test kit still fills six slots")
+
+	check(GameState.new_character("  Vale  ", "rogue"), "character creation accepts a name and class")
+	var profile := GameState.profile
+	check(profile.character_name == "Vale", "character creation trims the name")
+	check(profile.class_id == "rogue" and profile.subclass_id == "rogue_fire", "character creation sets the class and fire subclass")
+	check(profile.level == 1 and profile.xp == 0, "a new character starts at level one")
+	check(profile.inventory.items.size() == 1, "a new character owns exactly one item")
+	var primary := profile.inventory.equipped_in("primary")
+	check(primary != null and primary.def_id == "paired_shivs", "the rogue starts with the paired shivs")
+	for slot in ["secondary", "helmet", "chest", "arms", "legs"]:
+		check(profile.inventory.equipped_in(slot) == null, "the %s slot starts empty" % slot)
+	var clean_tutorial := true
+	for step in profile.tutorial.keys():
+		clean_tutorial = clean_tutorial and not bool(profile.tutorial[step])
+	check(clean_tutorial, "a new character starts with a clean First Light list")
+
+	check(GameState.new_character("   ", "mage"), "a blank name is accepted")
+	check(GameState.profile.character_name == "Wanderer", "a blank name falls back to Wanderer")
+	check(GameState.set_class("tank"), "a created character can change class")
+	primary = GameState.profile.inventory.equipped_in("primary")
+	check(primary != null and primary.def_id == "recruits_greatsword", "a class change grants the new class's basic weapon")
+
+	GameState.profile.character_name = "Ashen"
+	var restored := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(GameState.profile.to_dict())))
+	check(restored.character_name == "Ashen", "the character name survives a save round trip")
+
+	var legacy := {
+		"schema": 4,
+		"class_id": "rogue",
+		"subclass_id": "rogue_fire",
+		"inventory": {"equipped": {}, "items": [GearDB.make_weapon("whisper_daggers", 20, 3).to_dict()]},
+	}
+	var migrated := PlayerProfile.from_dict(legacy)
+	check(migrated.inventory.items.size() == 1, "a schema-4 save is reduced to one item")
+	var migrated_primary := migrated.inventory.equipped_in("primary")
+	check(migrated_primary != null and migrated_primary.def_id == "paired_shivs", "the migrated save holds the class's basic weapon")
+	var migration_data := SaveSystem._migrate({"class_id": "rogue"}, 4)
+	check(migration_data.has("character_name"), "schema 4 -> 5 migration adds a character name")
+
+	var hud := HUD.new()
+	hud.setup(self, null)
+	add_child(hud)
+	await get_tree().process_frame
+	hud.open_screen("start")
+	await get_tree().process_frame
+	var start := hud.screens.get("start") as StartScreen
+	check(start != null and start.visible, "the start screen mounts")
+	if start != null:
+		check(_find_button(start, "New Character") != null, "the title offers a new character")
+		check(_find_button(start, "Continue") != null, "the title offers continue when a save exists")
+		start.show_creation()
+		await get_tree().process_frame
+		check(start.name_input() != null, "the creator has a name field")
+		check(
+			_find_button(start, "Mage") != null and _find_button(start, "Tank") != null and _find_button(start, "Rogue") != null,
+			"the creator lists all three classes"
+		)
+		check(_find_label(start, "Starting weapon") != null, "the creator previews the starting weapon")
+		start.show_title()
+		await get_tree().process_frame
+	hud.close_screen()
+	await get_tree().process_frame
+	hud.queue_free()
+	await get_tree().process_frame
+	SaveSystem.save_path = previous_save_path
+	SaveSystem.loaded_existing = previous_loaded
+	GameState.profile = previous_profile
+	GameState.location = previous_location
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_character_creation.json"))
+
+
 func _test_gear() -> void:
 	var profile := PlayerProfile.new()
 	profile.class_id = "rogue"
 	profile.subclass_id = "rogue_ice"
 	profile.ensure_valid()
-	GearDB.starter_loadout(profile)
+	GearDB.full_loadout(profile)
 	check(profile.inventory.equipped_items().size() == 6, "starter loadout fills six slots")
 	check(profile.power_level() >= 1.0, "power level is tracked")
 	var primary := profile.inventory.equipped_in("primary")
@@ -100,7 +196,7 @@ func _test_stats() -> void:
 	bare.subclass_id = "tank_ice"
 	bare.ensure_valid()
 	var before := PlayerStats.build(bare)
-	GearDB.starter_loadout(bare)
+	GearDB.full_loadout(bare)
 	var after := PlayerStats.build(bare)
 	check(after.max_health() > before.max_health(), "armor raises max health")
 	check(after.damage_resist() >= before.damage_resist(), "armor raises resistance")
@@ -370,7 +466,7 @@ func _test_gear_progression() -> void:
 	mage.class_id = "mage"
 	mage.subclass_id = "mage_fire"
 	mage.ensure_valid()
-	GearDB.starter_loadout(mage)
+	GearDB.full_loadout(mage)
 	var foreign := GearDB.make_weapon("bulwark_greatsword", 10, 0)
 	mage.inventory.add(foreign)
 	var before_primary := mage.inventory.equipped_in("primary")
@@ -464,7 +560,7 @@ func _test_gear_progression() -> void:
 	infused.class_id = "mage"
 	infused.subclass_id = "mage_fire"
 	infused.ensure_valid()
-	GearDB.starter_loadout(infused)
+	GearDB.full_loadout(infused)
 	infused.shards = 5000
 	var reward_rng := RandomNumberGenerator.new()
 	reward_rng.seed = 1234
@@ -531,7 +627,7 @@ func _test_gear_progression() -> void:
 	mage_plain.class_id = "mage"
 	mage_plain.subclass_id = "mage_fire"
 	mage_plain.ensure_valid()
-	GearDB.starter_loadout(mage_plain)
+	GearDB.full_loadout(mage_plain)
 	var mage_exotic := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(mage_plain.to_dict())))
 	mage_exotic.inventory.add(halo)
 	check(mage_exotic.equip_item(halo), "exotic armor equips")
@@ -548,7 +644,7 @@ func _test_gear_progression() -> void:
 	persistent.class_id = "rogue"
 	persistent.subclass_id = "rogue_ice"
 	persistent.ensure_valid()
-	GearDB.starter_loadout(persistent)
+	GearDB.full_loadout(persistent)
 	persistent.shards = 777
 	var spear := GearDB.make_weapon("frostpoint_spear", 22, 3)
 	persistent.inventory.add(spear)
@@ -713,7 +809,7 @@ func _test_focus_navigation() -> void:
 	profile.class_id = "mage"
 	profile.subclass_id = "mage_fire"
 	profile.ensure_valid()
-	GearDB.starter_loadout(profile)
+	GearDB.full_loadout(profile)
 	profile.shards = 5000
 	GameState.profile = profile
 	var spare := GearDB.make_weapon("stormglass_scepter", 10, 3)
@@ -775,7 +871,7 @@ func _test_screen_focus() -> void:
 	profile.class_id = "mage"
 	profile.subclass_id = "mage_fire"
 	profile.ensure_valid()
-	GearDB.starter_loadout(profile)
+	GearDB.full_loadout(profile)
 	profile.shards = 5000
 	GameState.profile = profile
 
@@ -838,7 +934,7 @@ func _test_hub_increment() -> void:
 	profile.class_id = "mage"
 	profile.subclass_id = "mage_fire"
 	profile.ensure_valid()
-	GearDB.starter_loadout(profile)
+	GearDB.full_loadout(profile)
 	GameState.profile = profile
 
 	# Dialogue data covers every trainer and service, with a real action each time.
@@ -1146,7 +1242,7 @@ func _test_save() -> void:
 	profile.class_id = "tank"
 	profile.subclass_id = "tank_lightning"
 	profile.aspects = ["grounded", "chain_wall"]
-	GearDB.starter_loadout(profile)
+	GearDB.full_loadout(profile)
 	profile.shards = 123
 	var data := profile.to_dict()
 	var text := JSON.stringify(data)

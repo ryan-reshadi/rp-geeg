@@ -37,6 +37,19 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 
+	# --- title and character creation --------------------------------------
+	await _wait(0.6)
+	await _capture("00_title")
+	var start := hud.screens.get("start") as StartScreen
+	if start != null:
+		start.show_creation()
+		await _wait(0.45)
+		await _capture("00b_character_creation")
+		start.show_title()
+		await _wait(0.2)
+	main.call("begin_game")
+	await _wait(1.0)
+
 	# --- hub ---------------------------------------------------------------
 	_set_first_person(false)
 	await _wait(0.4)
@@ -280,6 +293,7 @@ func _inventory_gallery() -> void:
 	await _wait(0.2)
 
 
+## Mid-swing frames for four different families, so the poses and shapes can be judged.
 func _class_gallery() -> void:
 	_spawn_dummies()
 	await _set_subclass("tank", "tank_fire")
@@ -375,7 +389,11 @@ func _clear_gallery() -> void:
 	for node in get_tree().get_nodes_in_group("enemies"):
 		node.queue_free()
 	for child in player.get_parent().get_children():
-		if child.name == "IceWall" or child.name == "FrostFloor":
+		# Supers leave unnamed static walls and frost floors behind; the gallery
+		# must not carry them into later frames.
+		if child is StaticBody3D:
+			child.queue_free()
+		elif child.name == "IceWall" or child.name == "FrostFloor":
 			child.queue_free()
 
 

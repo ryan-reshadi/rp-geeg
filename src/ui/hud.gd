@@ -236,6 +236,7 @@ func _build() -> void:
 	death_overlay.add_child(death_hint)
 
 	# --- Screens ------------------------------------------------------------
+	screens["start"] = _mount_screen(StartScreen.new())
 	screens["inventory"] = _mount_screen(InventoryScreen.new())
 	screens["subclass"] = _mount_screen(SubclassScreen.new())
 	screens["pause"] = _mount_screen(PauseScreen.new())
@@ -278,7 +279,10 @@ func _refresh_static() -> void:
 		player = _resolve_player()
 	if GameState.profile == null:
 		return
-	level_label.text = "Level %d" % GameState.profile.level
+	var hero_name := GameState.profile.character_name.strip_edges()
+	if hero_name == "":
+		hero_name = "Wanderer"
+	level_label.text = "%s · Level %d" % [hero_name, GameState.profile.level]
 	power_label.text = "Power %.0f" % GameState.profile.power_level()
 	if player != null:
 		health_label.text = "%d / %d" % [roundi(player.health.current), roundi(player.health.max_health)]
@@ -490,6 +494,9 @@ func toggle_screen(name: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if GameState.binding_capture:
+		return
+	# The title screen owns Escape and the game shortcuts until a journey starts.
+	if current_screen == "start":
 		return
 	if event.is_action_pressed("pause"):
 		if current_screen != "":

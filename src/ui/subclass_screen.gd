@@ -310,6 +310,7 @@ func _apply() -> void:
 	GameState.profile.fragments = _fragments.duplicate()
 	GameState.profile.ensure_valid()
 	GameState.profile.inventory.autoequip(GameState.profile.class_id)
+	GearDB.ensure_basic_weapon(GameState.profile)
 	if hud != null and hud.player != null:
 		hud.player.refresh_stats()
 		hud.player.rebuild_weapon_mesh()

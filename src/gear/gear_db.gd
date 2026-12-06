@@ -77,6 +77,23 @@ const WEAPON_TABLE := [
 		"flavor": "Backstabs freeze the target solid."},
 ]
 
+## One plain tool per class. These are never part of the loot pool: a fresh
+## character owns exactly one of them and nothing else.
+const BASIC_WEAPONS := [
+	{"id": "ashwood_staff", "name": "Ashwood Staff", "family": "staff", "class": "mage", "slot": "primary",
+		"damage": 16.0, "reach": 2.9, "arc": 105.0, "aps": 1.2, "poise": 18.0, "crit": 1.5, "guard": 0.0, "weight": 3.0,
+		"element": 0, "model": "staff", "basic": true,
+		"flavor": "A plain walking staff with a fire-hardened tip. It has seen more doors than duels."},
+	{"id": "recruits_greatsword", "name": "Recruit's Greatsword", "family": "greatsword", "class": "tank", "slot": "primary",
+		"damage": 24.0, "reach": 2.7, "arc": 90.0, "aps": 1.0, "poise": 40.0, "crit": 1.5, "guard": 10.0, "weight": 6.5,
+		"element": 0, "model": "greatsword", "basic": true,
+		"flavor": "Bastion issue. Notched at the guard, honest at the edge."},
+	{"id": "paired_shivs", "name": "Paired Shivs", "family": "daggers", "class": "rogue", "slot": "primary",
+		"damage": 10.0, "reach": 1.7, "arc": 55.0, "aps": 2.4, "poise": 8.0, "crit": 2.0, "guard": 0.0, "weight": 1.5,
+		"element": 0, "model": "daggers", "basic": true,
+		"flavor": "Two short blades and a great deal of confidence."},
+]
+
 const ARMOR_SETS := [
 	{"id": "mage_ashweave", "name": "Ashweave", 		"class": "mage", "accent": "#ff6a3d",
 		"stats": {"health": 12, "armor": 8, "mobility": 10, "recovery": 20, "discipline": 16, "strength": 4, "intellect": 10}},
@@ -189,25 +206,32 @@ func _build_perks() -> void:
 
 func _build_weapons() -> void:
 	for entry in WEAPON_TABLE:
-		var weapon := WeaponDef.new()
-		weapon.id = str(entry["id"])
-		weapon.display_name = str(entry["name"])
-		weapon.family = str(entry["family"])
-		weapon.class_id = str(entry["class"])
-		weapon.slot = str(entry["slot"])
-		weapon.flavor = str(entry.get("flavor", ""))
-		weapon.damage = float(entry["damage"])
-		weapon.reach = float(entry["reach"])
-		weapon.arc = float(entry["arc"])
-		weapon.attacks_per_second = float(entry["aps"])
-		weapon.poise = float(entry["poise"])
-		weapon.crit_mult = float(entry["crit"])
-		weapon.guard = float(entry["guard"])
-		weapon.weight = float(entry["weight"])
-		weapon.element = int(entry["element"])
-		weapon.model_kind = str(entry["model"])
-		weapon.perk_id = str(entry.get("perk", ""))
-		weapons[weapon.id] = weapon
+		_add_weapon_entry(entry)
+	for entry in BASIC_WEAPONS:
+		_add_weapon_entry(entry)
+
+
+func _add_weapon_entry(entry: Dictionary) -> void:
+	var weapon := WeaponDef.new()
+	weapon.id = str(entry["id"])
+	weapon.display_name = str(entry["name"])
+	weapon.family = str(entry["family"])
+	weapon.class_id = str(entry["class"])
+	weapon.slot = str(entry["slot"])
+	weapon.flavor = str(entry.get("flavor", ""))
+	weapon.damage = float(entry["damage"])
+	weapon.reach = float(entry["reach"])
+	weapon.arc = float(entry["arc"])
+	weapon.attacks_per_second = float(entry["aps"])
+	weapon.poise = float(entry["poise"])
+	weapon.crit_mult = float(entry["crit"])
+	weapon.guard = float(entry["guard"])
+	weapon.weight = float(entry["weight"])
+	weapon.element = int(entry["element"])
+	weapon.model_kind = str(entry["model"])
+	weapon.perk_id = str(entry.get("perk", ""))
+	weapon.basic = bool(entry.get("basic", false))
+	weapons[weapon.id] = weapon
 
 
 func _build_armor() -> void:
@@ -265,6 +289,8 @@ func weapons_for(class_id: String, slot: String) -> Array[WeaponDef]:
 	var result: Array[WeaponDef] = []
 	for weapon in weapons.values():
 		var definition := weapon as WeaponDef
+		if definition.basic:
+			continue
 		if definition.class_id == class_id and definition.slot == slot and definition.perk_id == "":
 			result.append(definition)
 	return result
@@ -383,8 +409,50 @@ func exotic_for(class_id: String, rng: RandomNumberGenerator = null) -> ItemInst
 	return make_armor(chosen.id, _randi(rng, 18, 30), 4, rng)
 
 
-## Starting kit: one primary, one secondary and four pieces of class armor.
-func starter_loadout(profile: PlayerProfile) -> void:
+## The single basic weapon a fresh character owns. Clears whatever was there first.
+func beginner_loadout(profile: PlayerProfile) -> void:
+	if profile == null:
+		return
+	profile.inventory = PlayerInventory.new()
+	profile.transmog.clear()
+	var item := make_basic_weapon(profile.class_id)
+	if item != null:
+		profile.inventory.add(item)
+		profile.inventory.equip(item)
+
+
+func basic_weapon_for(class_id: String) -> WeaponDef:
+	for entry in BASIC_WEAPONS:
+		if str(entry["class"]) == class_id:
+			return get_weapon(str(entry["id"]))
+	return null
+
+
+func make_basic_weapon(class_id: String) -> ItemInstance:
+	var definition := basic_weapon_for(class_id)
+	if definition == null:
+		return null
+	return make_weapon(definition.id, 1, 0)
+
+
+## A class change may leave a player holding gear for the old class. Never leave them
+## without a primary: grant the new class's plain tool first.
+func ensure_basic_weapon(profile: PlayerProfile) -> void:
+	if profile == null:
+		return
+	var current := profile.inventory.equipped_in("primary")
+	if current != null and profile.can_equip(current):
+		return
+	if profile.inventory.best_item_for("primary", profile.class_id) == null:
+		var item := make_basic_weapon(profile.class_id)
+		if item != null:
+			profile.inventory.add(item)
+	profile.inventory.autoequip(profile.class_id)
+
+
+## Test and gallery kit: one primary, one secondary and four pieces of class armor.
+## Player-facing starts use beginner_loadout.
+func full_loadout(profile: PlayerProfile) -> void:
 	var class_id := profile.class_id
 	var primaries := weapons_for(class_id, "primary")
 	var secondaries := weapons_for(class_id, "secondary")

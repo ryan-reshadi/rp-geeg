@@ -30,6 +30,23 @@ func _ready() -> void:
 
 	if GameState.profile != null:
 		GameState.profile.ensure_valid()
+	# The title screen owns the first frame; the world is built when a journey starts.
+	if hud != null:
+		hud.open_screen("start")
+	else:
+		show_hub()
+
+
+## Leave the title screen and enter the Bastion with the current profile.
+func begin_game() -> void:
+	if GameState.profile != null:
+		GameState.profile.ensure_valid()
+	if player != null:
+		player.refresh_stats()
+		if player.stats != null:
+			player.health.setup(player.stats.max_health())
+		player.melee.refresh_weapon()
+		player.rebuild_weapon_mesh()
 	show_hub()
 
 

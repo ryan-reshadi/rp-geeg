@@ -19,22 +19,26 @@ the game. One increment = one detailed plan.
 - **Classes:** mage / tank / rogue, each with a fixed class ability (Rift / Bastion / Shift)
   and three element subclasses. Nine subclasses total, nine supers, aspects and fragments,
   charged melees, grenades.
-- **Gear:** 19 weapons across class families whose reach, arc, attack speed, poise,
-  weight and guard drive combat; class armor sets plus exotics whose defining perk is
-  always attached; seven stats with a favoured tier per class driving cooldowns, movement,
-  resistance and ability energy; rarity, power 1–60, seeded rolls, infusion, perks, and a
-  loadout screen with compare/equip/infuse that works by keyboard, mouse and gamepad focus.
+- **Gear:** 22 weapons — 19 earned across class families plus one plain starting tool per
+  class — whose reach, arc, attack speed, poise, weight and guard drive combat. Every
+  family has its own three-hit light chain and heavy finisher with directional hit shapes
+  (slash, thrust, overhead, spin, slam), step-in and input buffering. Class armor sets plus
+  exotics whose defining perk is always attached; seven stats with a favoured tier per
+  class driving cooldowns, movement, resistance and ability energy; rarity, power 1–60,
+  seeded rolls, infusion, perks, and a loadout screen with compare/equip/infuse that works
+  by keyboard, mouse and gamepad focus.
 - **Hubs:** six Bastion NPCs with data-driven dialogue and proximity barks, a First Light
   checklist that gates deployment, a vault with collections and free owned-weapon
   transmog, a map surface, and a three-dummy training range with a live damage tally;
   Glassfall adds a mission board, Tidewarden Yara, a waystone and the Tide Broker.
 - **Factions:** Glassfall standing (Stranded, Tidefriend, Stormsworn, Eye of the Storm) and
   Tideglass Marks, earned from Glassfall activities and spent at the destination vendor.
-- **Systems:** local save with migration (schema 4), vendors, mission boards, HUD, loadout,
-  subclass screen, pause/settings, procedural art, a real-renderer capture harness and a
-  headless verification gate.
+- **Systems:** local save with migration (schema 5), a title screen with name + class
+  character creation, a one-basic-weapon start (legacy gear stashes migrate to it), vendors,
+  mission boards, HUD, loadout, subclass screen, pause/settings, procedural art, a
+  real-renderer capture harness and a headless verification gate.
 - **Missing:** a packaged build (export templates are not installed on this machine), a
-  third destination, activity modifiers, 2- and 4-piece set bonuses, crafting/materials,
+  third destination, appearance customisation, activity modifiers, 2- and 4-piece set bonuses, crafting/materials,
   targeted farming, questlines, alternate modes, element glyph coding, a VO/subtitle pass
   for barks, and any narrative beyond mission and hub text.
 

@@ -21,6 +21,8 @@ extends Resource
 @export var element := Elements.NONE
 @export var perk_id := ""
 @export var model_kind := "blade"
+## Basic weapons are the one tool a fresh character owns; they stay out of loot rolls.
+@export var basic := false
 
 
 func range_band() -> String:

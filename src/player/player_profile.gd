@@ -4,8 +4,9 @@ extends RefCounted
 ## Everything the player owns and has chosen. Serialized by SaveSystem with a schema
 ## version so older saves migrate instead of being thrown away.
 
-const SCHEMA_VERSION := 4
+const SCHEMA_VERSION := 5
 
+var character_name := "Wanderer"
 var class_id := "mage"
 var subclass_id := "mage_fire"
 var aspects: Array[String] = []
@@ -95,6 +96,7 @@ func add_xp(amount: int) -> int:
 
 
 func ensure_valid() -> void:
+	character_name = sanitize_name(character_name)
 	var class_def_value := ContentDB.get_class_def(class_id)
 	if class_def_value == null:
 		class_id = "mage"
@@ -138,6 +140,7 @@ func _sanitize(chosen: Array[String], allowed: Array[String], required: int) -> 
 func to_dict() -> Dictionary:
 	return {
 		"schema": SCHEMA_VERSION,
+		"character_name": character_name,
 		"class_id": class_id,
 		"subclass_id": subclass_id,
 		"aspects": aspects,
@@ -159,6 +162,7 @@ func to_dict() -> Dictionary:
 static func from_dict(data: Dictionary) -> PlayerProfile:
 	var profile := PlayerProfile.new()
 	# Schema 1 had no fragments/aspects arrays; defaults fill them during ensure_valid().
+	profile.character_name = sanitize_name(str(data.get("character_name", "Wanderer")))
 	profile.class_id = str(data.get("class_id", "mage"))
 	profile.subclass_id = str(data.get("subclass_id", "mage_fire"))
 	profile.aspects.clear()
@@ -196,4 +200,15 @@ static func from_dict(data: Dictionary) -> PlayerProfile:
 		if profile.settings.has(key):
 			profile.settings[key] = loaded_settings[key]
 	profile.ensure_valid()
+	# Schema 5 replaces every legacy gear stash with the single basic weapon. This is
+	# deliberately destructive: the old starter kit no longer exists.
+	if int(data.get("schema", 1)) < 5:
+		GearDB.beginner_loadout(profile)
 	return profile
+
+
+static func sanitize_name(value: String) -> String:
+	var cleaned := value.strip_edges()
+	if cleaned == "":
+		return "Wanderer"
+	return cleaned.left(20)

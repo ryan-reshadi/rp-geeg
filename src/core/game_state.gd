@@ -42,10 +42,35 @@ func reset_profile() -> void:
 	profile.class_id = "mage"
 	profile.subclass_id = "mage_fire"
 	profile.ensure_valid()
-	GearDB.starter_loadout(profile)
+	GearDB.beginner_loadout(profile)
 	GameInput.reset_to_defaults()
 	SaveSystem.save_game()
 	EventBus.player_stats_changed.emit()
+
+
+## Character creation's one runtime path: a fresh journey with the chosen name and
+## class, the class's single basic weapon, and no carried progression. Settings and
+## key bindings survive because they belong to the player, not the character.
+func new_character(character_name: String, class_id: String) -> bool:
+	if ContentDB.get_class_def(class_id) == null:
+		return false
+	var kept_settings: Dictionary = profile.settings.duplicate(true) if profile != null else {}
+	var fresh := PlayerProfile.new()
+	fresh.character_name = PlayerProfile.sanitize_name(character_name)
+	fresh.class_id = class_id
+	fresh.subclass_id = class_id + "_fire"
+	fresh.ensure_valid()
+	GearDB.beginner_loadout(fresh)
+	if not kept_settings.is_empty():
+		fresh.settings = kept_settings
+	profile = fresh
+	location = "emberfall"
+	mission_active = false
+	current_mission_id = ""
+	mission_progress = {}
+	runs_completed = 0
+	EventBus.player_stats_changed.emit()
+	return true
 
 
 func stats() -> PlayerStats:
@@ -114,6 +139,7 @@ func set_class(new_class_id: String) -> bool:
 	profile.class_id = new_class_id
 	profile.subclass_id = new_class_id + "_fire"
 	profile.ensure_valid()
+	GearDB.ensure_basic_weapon(profile)
 	SaveSystem.save_game()
 	EventBus.player_stats_changed.emit()
 	return true
