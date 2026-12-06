@@ -53,6 +53,8 @@ var is_dead := false
 var spawn_point := Vector3.ZERO
 var _mantle_cooldown := 0.0
 var _slide_timer := 0.0
+var attack_lunge_timer := 0.0
+var attack_lunge_velocity := Vector3.ZERO
 var _stats_ready := false
 var hover := false
 var speed_bonus := 0.0
@@ -273,6 +275,18 @@ func set_spawn_point(point: Vector3) -> void:
 	spawn_point = point
 
 
+## A short committed step on the active frames of a swing, so heavy attacks close
+## distance without the player steering through them.
+func begin_attack_lunge(direction: Vector3, distance: float, duration: float) -> void:
+	if is_dead or distance <= 0.0 or duration <= 0.0:
+		return
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	if flat.length() < 0.01:
+		return
+	attack_lunge_velocity = flat.normalized() * (distance / duration)
+	attack_lunge_timer = duration
+
+
 ## Attacker-side keyword reactions: exotic weapons and aspects that turn an enemy's
 ## elemental trigger into something extra.
 func _on_keyword_triggered(target: Node, keyword: String, world_position: Vector3) -> void:
@@ -381,6 +395,7 @@ func _try_jump() -> void:
 func _try_dash() -> void:
 	if dash_timer > 0.0 or dash_charges <= 0 or is_dead:
 		return
+	attack_lunge_timer = 0.0
 	var direction := _input_direction()
 	if direction.length() < 0.1:
 		direction = -global_transform.basis.z
@@ -488,6 +503,7 @@ func _tick_timers(delta: float) -> void:
 	stealth = maxf(stealth - delta, 0.0)
 	_mantle_cooldown = maxf(_mantle_cooldown - delta, 0.0)
 	_slide_timer = maxf(_slide_timer - delta, 0.0)
+	attack_lunge_timer = maxf(attack_lunge_timer - delta, 0.0)
 	if dash_timer > 0.0:
 		dash_timer = maxf(dash_timer - delta, 0.0)
 	if dash_charges < dash_max:
@@ -541,12 +557,20 @@ func _apply_movement(delta: float) -> void:
 		camera_rig.kick(10.0)
 		return
 
+	if attack_lunge_timer > 0.0:
+		velocity.x = attack_lunge_velocity.x
+		velocity.z = attack_lunge_velocity.z
+		if not is_on_floor():
+			velocity.y = maxf(velocity.y - GRAVITY * delta, -TERMINAL_VELOCITY)
+		return
+
 	var direction := _input_direction()
 	var sprinting := Input.is_action_pressed("sprint") and _slide_timer <= 0.0
 	var target_speed := move_speed * (1.5 if sprinting else 1.0)
 	if _slide_timer > 0.0:
 		target_speed *= 1.15
 	target_speed *= status.speed_multiplier() * (1.0 + speed_bonus)
+	target_speed *= melee.movement_scale() if melee != null else 1.0
 	var acceleration := 72.0 if is_on_floor() else 26.0
 	velocity.x = move_toward(velocity.x, direction.x * target_speed, acceleration * delta)
 	velocity.z = move_toward(velocity.z, direction.z * target_speed, acceleration * delta)
@@ -644,6 +668,7 @@ func _respawn() -> void:
 	health.setup(stats.max_health())
 	global_position = spawn_point
 	velocity = Vector3.ZERO
+	attack_lunge_timer = 0.0
 	is_dead = false
 	_apply_view_visibility()
 	i_frames = 1.2

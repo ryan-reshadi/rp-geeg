@@ -14,6 +14,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_test_content()
 	await _test_character_creation()
+	_test_movesets()
 	_test_gear()
 	_test_stats()
 	_test_status()
@@ -23,6 +24,7 @@ func _ready() -> void:
 	_test_shipping_spine()
 	await _test_gear_progression()
 	await _test_gear_in_combat()
+	await _test_melee_shapes()
 	await _test_focus_navigation()
 	await _test_screen_focus()
 	await _test_hub_increment()
@@ -156,6 +158,52 @@ func _test_character_creation() -> void:
 	GameState.profile = previous_profile
 	GameState.location = previous_location
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_character_creation.json"))
+
+
+func _test_movesets() -> void:
+	var families := [
+		"staff", "scepter", "chakram", "focus", "glaive", "greatsword", "maul", "mace",
+		"trident", "shield", "axe", "daggers", "katana", "spear", "knives", "bow", "default",
+	]
+	for family in families:
+		var chain := AttackMoveset.chain_for(family)
+		check(chain.has("light") and chain["light"].size() == 3, "%s has a three-hit light chain" % family)
+		check(chain.has("heavy"), "%s has a heavy finisher" % family)
+		for move in chain["light"]:
+			check(_valid_move(move), "%s light move is authored" % family)
+		check(_valid_move(chain["heavy"]), "%s heavy move is authored" % family)
+
+	var all_covered := true
+	for weapon in GearDB.weapons.values():
+		if AttackMoveset.light_chain(weapon.family).size() != 3:
+			all_covered = false
+	check(all_covered, "every weapon resolves a three-hit family chain")
+	check(
+		float(AttackMoveset.light_chain("daggers")[0]["windup"]) < float(AttackMoveset.light_chain("greatsword")[0]["windup"]),
+		"daggers wind up faster than greatswords"
+	)
+	check(AttackMoveset.light_chain("trident")[0]["kind"] == "thrust", "the trident opens with a thrust")
+	check(AttackMoveset.light_chain("chakram")[2]["kind"] == "spin", "the chakram finisher spins")
+	check(AttackMoveset.light_chain("maul")[2]["kind"] == "slam", "the maul finisher is a slam")
+	var opening_names := {}
+	for family in families:
+		opening_names[str(AttackMoveset.light_chain(family)[0]["name"])] = true
+	check(opening_names.size() == families.size(), "every family opens with a distinct move")
+
+
+func _valid_move(move: Dictionary) -> bool:
+	return (
+		move.get("kind", "") in AttackMoveset.KINDS
+		and float(move.get("windup", 0.0)) > 0.0
+		and float(move.get("active", 0.0)) > 0.0
+		and float(move.get("recovery", 0.0)) > 0.0
+		and float(move.get("damage", 0.0)) > 0.0
+		and float(move.get("poise", 0.0)) > 0.0
+		and float(move.get("reach", 0.0)) > 0.0
+		and float(move.get("arc", 0.0)) > 0.0
+		and move.get("from", []).size() == 3
+		and move.get("to", []).size() == 3
+	)
 
 
 func _test_gear() -> void:
@@ -788,6 +836,76 @@ func _test_gear_in_combat() -> void:
 
 	player.queue_free()
 	await _wait_physics(2)
+
+
+func _test_melee_shapes() -> void:
+	var previous_profile := GameState.profile
+	var profile := PlayerProfile.new()
+	profile.class_id = "tank"
+	profile.subclass_id = "tank_fire"
+	profile.ensure_valid()
+	GameState.profile = profile
+	var trident := GearDB.make_weapon("tidecallers_trident", 10, 0)
+	profile.inventory.add(trident)
+	check(profile.equip_item(trident), "the trident equips for the shape test")
+
+	var player := Player.new()
+	player.set_spawn_point(Vector3(0, 0.05, 0))
+	add_child(player)
+	# The test scene has no floor; hover keeps the body at a stable height while the
+	# shape checks run, without changing the melee path itself.
+	player.hover = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	player.rotation.y = 0.0
+	player.melee.refresh_weapon()
+
+	var wide := _make_dummy(player.global_position + Vector3(1.9, 0, -1.6))
+	await _wait_physics(4)
+	var thrust_windup := maxi(int(round(player.melee.swing_duration(false) * 60.0)) - 3, 2)
+	player.melee.try_attack(false)
+	await _wait_physics(thrust_windup)
+	# This scene has no floor; place the target at strike height right before the
+	# hit resolves so the check is about the thrust arc, not falling bodies.
+	wide.global_position = player.global_position + Vector3(1.9, 0, -1.6)
+	await _wait_physics(8)
+	check(wide.health.current >= 5000.0, "a thrust misses a target 50° off-centre")
+	wide.queue_free()
+	player.melee.cancel()
+	await _wait_physics(2)
+
+	player.melee.try_attack(false)
+	check(player.melee.try_attack(false), "a click during the windup is buffered")
+	await _wait_physics(70)
+	check(player.melee.attack_count >= 2, "buffered input starts the next chain step")
+	player.melee.cancel()
+	await _wait_physics(2)
+
+	profile.class_id = "mage"
+	profile.subclass_id = "mage_fire"
+	profile.ensure_valid()
+	var chakram := GearDB.make_weapon("rimebound_chakram", 10, 0)
+	profile.inventory.add(chakram)
+	check(profile.equip_item(chakram), "the chakram equips for the shape test")
+	player.refresh_stats()
+	player.melee.refresh_weapon()
+	var behind := _make_dummy(player.global_position + Vector3(0, 0, 1.8))
+	await _wait_physics(4)
+	player.melee.combo_index = 1
+	player.melee._combo_window = 1.0
+	var spin_windup := maxi(int(round(player.melee.swing_duration(false) * 60.0)) - 3, 2)
+	player.melee.try_attack(false)
+	await _wait_physics(spin_windup)
+	behind.global_position = player.global_position + Vector3(0, 0, 1.8)
+	await _wait_physics(10)
+	check(player.melee.last_strike.get("kind", "") == "spin", "the third chakram move is the spin")
+	check(int(player.melee.last_strike.get("targets", 0)) > 0, "the chakram spin collects a nearby target")
+	check(behind.health.current < 5000.0, "the chakram finisher hits a target behind the player")
+	behind.queue_free()
+	player.hover = false
+	player.queue_free()
+	await _wait_physics(2)
+	GameState.profile = previous_profile
 
 
 func _push_ui(action: String) -> void:

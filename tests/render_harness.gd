@@ -70,6 +70,7 @@ func _ready() -> void:
 
 	# --- every class and every super ---------------------------------------
 	await _class_gallery()
+	await _melee_gallery()
 
 	# --- interface ---------------------------------------------------------
 	await _screen("inventory", "03_ui_inventory")
@@ -294,6 +295,55 @@ func _inventory_gallery() -> void:
 
 
 ## Mid-swing frames for four different families, so the poses and shapes can be judged.
+func _melee_gallery() -> void:
+	# The class-gallery dummies stand where the melee camera will sit.
+	_clear_gallery()
+	await _wait(0.15)
+	_spawn_melee_dummies()
+	await _melee_shot("tank", "tank_fire", "bulwark_greatsword", "47_melee_greatsword", 0.30, false)
+	await _melee_shot("rogue", "rogue_fire", "whisper_daggers", "48_melee_daggers", 0.12, false)
+	await _melee_shot("tank", "tank_fire", "tidecallers_trident", "49_melee_trident", 0.34, false)
+	await _melee_shot("mage", "mage_fire", "rimebound_chakram", "50_melee_chakram_spin", 0.26, true)
+	_clear_gallery()
+	await _set_subclass("mage", "mage_fire")
+
+
+func _melee_shot(
+	class_id: String, subclass_id: String, weapon_id: String, label: String, wait: float, spin: bool
+) -> void:
+	await _set_subclass(class_id, subclass_id)
+	player.melee.cancel()
+	var profile := GameState.profile
+	var item: ItemInstance = null
+	for candidate in profile.inventory.items:
+		if candidate.def_id == weapon_id:
+			item = candidate
+			break
+	if item == null:
+		item = GearDB.make_weapon(weapon_id, 12, 0)
+		profile.inventory.add(item)
+	if profile.equip_item(item):
+		player.refresh_stats()
+		player.melee.refresh_weapon()
+		player.rebuild_weapon_mesh()
+	# Open hall centre, facing the dais: the camera has clear air behind the player.
+	player.global_position = Vector3(0, 1.6, 0)
+	player.velocity = Vector3.ZERO
+	player.yaw = 0.0
+	player.pitch = -0.1
+	player.rotation.y = 0.0
+	player.camera_rig.set_pitch(-0.1)
+	player.model.visible = true
+	if spin:
+		player.melee.combo_index = 1
+		player.melee._combo_window = 1.0
+	player.melee.try_attack(false)
+	await _wait(wait)
+	await _capture(label)
+	player.melee.cancel()
+	await _wait(0.25)
+
+
 func _class_gallery() -> void:
 	_spawn_dummies()
 	await _set_subclass("tank", "tank_fire")
@@ -378,6 +428,24 @@ func _spawn_dummies() -> void:
 		Vector3(0, 0, 3.6), Vector3(-2.6, 0, 4.8), Vector3(2.6, 0, 4.8),
 		Vector3(-1.2, 0, 6.4), Vector3(1.2, 0, 6.4),
 	]:
+		var dummy := Enemy.new()
+		dummy.setup(def, 1.0)
+		player.get_parent().add_child(dummy)
+		dummy.global_position = offset
+		dummy.set_target(player)
+
+
+func _spawn_melee_dummies() -> void:
+	var base := ContentDB.get_enemy("husk")
+	if base == null:
+		return
+	var def := base.duplicate() as EnemyDef
+	def.health = 999999.0
+	def.speed = 0.0
+	def.poise = 999999.0
+	def.shield = 0.0
+	def.damage = 0.0
+	for offset in [Vector3(0, 0, -2.2), Vector3(-2.4, 0, -3.4), Vector3(2.4, 0, -3.4)]:
 		var dummy := Enemy.new()
 		dummy.setup(def, 1.0)
 		player.get_parent().add_child(dummy)
