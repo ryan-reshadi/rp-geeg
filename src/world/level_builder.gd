@@ -148,10 +148,62 @@ static func build_hub(parent: Node3D, _main: Node) -> void:
 
 
 
+static func build_outpost(parent: Node3D, _main: Node) -> void:
+	parent.name = "Outpost"
+	var stone := Color("#2f4a55")
+	var stone_light := Color("#3c5a66")
+	var stone_dark := Color("#23343d")
+	var sea := Color("#6fd6c6")
+
+	solid_box(parent, Vector3(0, -0.5, 0), Vector3(24, 1, 24), stone_dark)
+	solid_box(parent, Vector3(0, 2.5, -12.0), Vector3(24, 5, 0.8), stone)
+	solid_box(parent, Vector3(0, 2.5, 12.0), Vector3(24, 5, 0.8), stone)
+	solid_box(parent, Vector3(-12.0, 2.5, 0), Vector3(0.8, 5, 24), stone)
+	solid_box(parent, Vector3(12.0, 2.5, 0), Vector3(0.8, 5, 24), stone)
+	solid_box(parent, Vector3(0, 1.2, -11.55), Vector3(20, 0.12, 0.1), sea, false, 1.1)
+
+	for index in range(4):
+		var angle := TAU * float(index) / 4.0 + PI * 0.25
+		var point := Vector3(cos(angle) * 9.0, 2.5, sin(angle) * 9.0)
+		solid_box(parent, point, Vector3(1.0, 5, 1.0), stone_light)
+		_brazier(parent, point + Vector3(0, 2.5, 0), sea)
+
+	var light := OmniLight3D.new()
+	light.light_color = sea.lerp(Color.WHITE, 0.3)
+	light.light_energy = 1.2
+	light.omni_range = 14.0
+	light.shadow_enabled = false
+	parent.add_child(light)
+	light.global_position = Vector3(0, 6.0, 0)
+
+	# Mission board on a low dais.
+	solid_box(parent, Vector3(0, 0.2, -7.0), Vector3(6, 0.4, 4), stone_light)
+	solid_box(parent, Vector3(0, 1.6, -8.2), Vector3(3.6, 2.4, 0.3), stone)
+	solid_box(parent, Vector3(0, 2.6, -8.0), Vector3(3.0, 1.2, 0.1), sea, false, 1.2)
+	_add_interactable(parent, Vector3(0, 0, -6.6), "MissionBoard")
+
+	# Broker stall and the waystone back to the Bastion.
+	solid_box(parent, Vector3(6.5, 0.5, 1.5), Vector3(3.6, 1, 1.2), stone_light)
+	solid_box(parent, Vector3(6.5, 1.6, 1.5), Vector3(3.8, 0.22, 1.4), sea, false, 0.5)
+	solid_box(parent, Vector3(6.5, 3.0, 1.5), Vector3(4.2, 0.12, 1.9), Color("#2f7f78"), false, 0.3)
+	_add_interactable(parent, Vector3(6.5, 0, 2.6), "TideVendor")
+
+	solid_box(parent, Vector3(-6.5, 0.7, 1.5), Vector3(1.2, 1.4, 1.2), stone_light)
+	solid_box(parent, Vector3(-6.5, 1.6, 1.42), Vector3(0.8, 0.7, 0.08), sea, false, 1.4)
+	_add_interactable(parent, Vector3(-6.5, 0, 2.4), "MapStone")
+
+	_add_npc(parent, Vector3(4.3, 0, 5.4), "tidewarden", "Yara", "Tidewarden of Glassfall", Color("#6fd6c6"))
+	_coast_decor(parent, 11.0)
+
+
 static func build_mission_arena(parent: Node3D, mission: MissionDef) -> void:
 	parent.name = "Arena"
 	var accent := mission.accent
 	var radius := mission.arena_radius
+	var coast := mission.destination_id == "glassfall"
+	var floor_color := Color("#1f3038") if coast else Palette.STONE_DARK
+	var wall_color := Color("#2f4a55") if coast else Palette.STONE
+	var light_color := Color("#3c5a66") if coast else Palette.STONE_LIGHT
 
 	# Circular floor.
 	var floor_body := StaticBody3D.new()
@@ -165,7 +217,7 @@ static func build_mission_arena(parent: Node3D, mission: MissionDef) -> void:
 	cylinder.height = 1.0
 	cylinder.radial_segments = 32
 	floor_mesh.mesh = cylinder
-	floor_mesh.material_override = Palette.toon(Palette.STONE_DARK)
+	floor_mesh.material_override = Palette.toon(floor_color)
 	floor_mesh.position = Vector3(0, -0.5, 0)
 	floor_body.add_child(floor_mesh)
 	var floor_shape := CollisionShape3D.new()
@@ -183,24 +235,27 @@ static func build_mission_arena(parent: Node3D, mission: MissionDef) -> void:
 	for index in range(segments):
 		var angle := TAU * float(index) / float(segments)
 		var point := Vector3(cos(angle) * (radius + 0.6), 3.0, sin(angle) * (radius + 0.6))
-		var wall := solid_box(parent, point, Vector3(segment_length, 6.0, 1.4), Palette.STONE)
+		var wall := solid_box(parent, point, Vector3(segment_length, 6.0, 1.4), wall_color)
 		wall.rotation.y = -angle + PI * 0.5
 
 	# Pillars and cover.
 	for index in range(6):
 		var angle := TAU * float(index) / 6.0 + 0.3
 		var point := Vector3(cos(angle) * radius * 0.62, 3.0, sin(angle) * radius * 0.62)
-		solid_box(parent, point, Vector3(1.6, 6.0, 1.6), Palette.STONE_LIGHT)
+		solid_box(parent, point, Vector3(1.6, 6.0, 1.6), light_color)
 		_brazier(parent, point + Vector3(0, 3.0, 0), accent)
 
 	# Center dais: boss stage.
-	solid_box(parent, Vector3(0, 0.1, 0), Vector3(10, 0.4, 10), Palette.STONE_LIGHT)
+	solid_box(parent, Vector3(0, 0.1, 0), Vector3(10, 0.4, 10), light_color)
 	solid_box(parent, Vector3(0, 0.0, 0), Vector3(6, 0.2, 6), accent, false, 0.12)
 
 	for index in range(8):
 		var angle := TAU * float(index) / 8.0 + 0.4
 		var point := Vector3(cos(angle) * radius * 0.78, 0.5, sin(angle) * radius * 0.78)
-		solid_box(parent, point, Vector3(1.2, 1.0, 1.2), Palette.STONE)
+		solid_box(parent, point, Vector3(1.2, 1.0, 1.2), wall_color)
+
+	if coast:
+		_coast_decor(parent, radius * 0.55)
 
 	# Stage light so the boss and its adds read against the dark floor.
 	var stage := OmniLight3D.new()
@@ -212,8 +267,25 @@ static func build_mission_arena(parent: Node3D, mission: MissionDef) -> void:
 	stage.global_position = Vector3(0, 7.5, 0)
 
 	# Entry arch behind the spawn point.
-	solid_box(parent, Vector3(0, 2.4, radius * 0.92), Vector3(6, 4.8, 0.8), Palette.STONE)
+	solid_box(parent, Vector3(0, 2.4, radius * 0.92), Vector3(6, 4.8, 0.8), wall_color)
 	solid_box(parent, Vector3(0, 3.6, radius * 0.9), Vector3(4.4, 2.4, 0.1), accent, false, 1.2)
+
+
+## Wreck ribs and shallow tide pools. Decorative only, so the arena flow is unchanged.
+static func _coast_decor(parent: Node3D, spread: float) -> void:
+	for index in range(4):
+		var angle := TAU * float(index) / 4.0 + 0.25
+		var point := Vector3(cos(angle) * spread * 0.55, 0.035, sin(angle) * spread * 0.55)
+		var pool := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = 1.0
+		disc.bottom_radius = 1.2
+		disc.height = 0.07
+		disc.radial_segments = 16
+		pool.mesh = disc
+		pool.material_override = Palette.emissive(Color("#2f7f78"), 0.7)
+		parent.add_child(pool)
+		pool.global_position = point
 
 
 static func _brazier(parent: Node3D, position: Vector3, color: Color) -> void:
@@ -280,6 +352,10 @@ static func _add_interactable(parent: Node3D, position: Vector3, kind: String) -
 			script = load("res://src/world/interactables/mission_board.gd")
 		"Vendor":
 			script = load("res://src/world/interactables/vendor.gd")
+		"TideVendor":
+			script = load("res://src/world/interactables/tide_vendor.gd")
+		"MapStone":
+			script = load("res://src/world/interactables/map_stone.gd")
 		_:
 			return
 	var node := Node3D.new()

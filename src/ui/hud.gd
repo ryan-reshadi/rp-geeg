@@ -244,6 +244,7 @@ func _build() -> void:
 	screens["dialogue"] = _mount_screen(DialogueScreen.new())
 	screens["vault"] = _mount_screen(VaultScreen.new())
 	screens["map"] = _mount_screen(MapScreen.new())
+	screens["tide_vendor"] = _mount_screen(TideVendorScreen.new())
 
 
 func _mount_screen(screen: UIScreen) -> UIScreen:
@@ -302,7 +303,9 @@ func refresh_tutorial() -> void:
 		return
 	var profile := GameState.profile
 	var complete := GameState.tutorial_complete()
-	tutorial_panel.visible = mission == null and profile != null and not complete
+	tutorial_panel.visible = (
+		mission == null and profile != null and not complete and GameState.location == "emberfall"
+	)
 	if not tutorial_panel.visible:
 		return
 	UIKit.clear(tutorial_list)
