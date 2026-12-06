@@ -104,6 +104,56 @@ func _ready() -> void:
 	else:
 		printerr("RENDER_HARNESS: boss did not spawn")
 
+	# --- Glassfall ----------------------------------------------------------
+	GameState.profile.marks = maxi(GameState.profile.marks, 450)
+	GameState.profile.reputation["glassfall"] = maxi(GameState.reputation_for("glassfall"), 500)
+	main.call("show_outpost")
+	await _wait(4.2)
+	await _capture("40_glassfall_outpost")
+	hud.open_screen("tide_vendor")
+	await _wait(0.5)
+	await _capture("41_tide_vendor")
+	hud.close_screen()
+	await _wait(0.2)
+	hud.open_screen("map")
+	await _wait(0.5)
+	await _capture("42_glassfall_map")
+	hud.close_screen()
+	await _wait(0.2)
+
+	main.start_mission("storms_eye")
+	await _wait(1.5)
+	await _capture("43_glassfall_start")
+	var tide_enemies := Combat.living_enemies(get_tree())
+	if not tide_enemies.is_empty():
+		player.global_position = tide_enemies[0].global_position + Vector3(1.4, 0.2, 4.6)
+		_face(tide_enemies[0])
+		await _wait(0.3)
+		player.abilities.use_grenade()
+		player.melee.try_attack(true)
+		await _wait(0.12)
+		await _capture("44_glassfall_combat")
+
+	await _clear_encounters()
+	await _wait(1.0)
+	var tide_boss := _find_boss()
+	if tide_boss != null:
+		tide_boss.global_position = Vector3(0, 1.0, 0)
+		player.global_position = Vector3(3.0, 1.6, 5.0)
+		_face(tide_boss)
+		await _wait(0.4)
+		await _capture("45_glassfall_boss")
+		tide_boss.health.shield = 0.0
+		tide_boss.health.apply(DamageInfo.make(tide_boss.health.max_health * 0.62, Elements.ICE, player, "render"))
+		await _wait(0.35)
+		tide_boss.global_position = Vector3(0, 1.0, 0)
+		player.global_position = Vector3(3.0, 1.6, 5.0)
+		_face(tide_boss)
+		await _wait(0.25)
+		await _capture("46_glassfall_boss_phase_two")
+	else:
+		printerr("RENDER_HARNESS: Glassfall boss did not spawn")
+
 	print("RENDER_HARNESS: %d frames captured" % shots)
 	await _wait(0.2)
 	get_tree().quit(0)

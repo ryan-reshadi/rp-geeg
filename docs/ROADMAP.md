@@ -1,8 +1,9 @@
 # Elemental Melee RPG — long-term content roadmap
 
-Status: increment 1 (shipping spine), the weapons-and-gear progression layer (1b) and the
-Bastion services and onboarding pass (2) are built. Everything after them is planning
-only: no further increment is approved until a detailed plan for it is written and accepted.
+Status: increment 1 (shipping spine), the weapons-and-gear progression layer (1b), the
+Bastion services and onboarding pass (2) and the Glassfall destination (7) are built.
+Everything after them is planning only: no further increment is approved until a detailed
+plan for it is written and accepted.
 
 This is the coarse map of what comes after the vertical slice. It exists so that any single
 segment can be turned into a detailed, buildable plan later without re-deciding the shape of
@@ -10,25 +11,30 @@ the game. One increment = one detailed plan.
 
 ## Where the slice stands
 
-- **Destination:** one hub, Emberfall Bastion.
-- **Activity:** one mission, Cinder Vault, with one two-phase boss (Vault Warden) and six
-  enemy archetypes (husk, stalker, brute, seer, elite warden, boss).
+- **Destinations:** Emberfall Bastion and the Stormbound outpost of Glassfall, connected by
+  the map and a waystone.
+- **Activities:** four missions — Cinder Vault, Breakwater Landing, The Sunken Choir and
+  Storm's Eye — with two two-phase bosses (Vault Warden, the Hollow Tide) and twelve enemy
+  archetypes (six Cinder, six Stormbound). Frozen activities require the previous clear.
 - **Classes:** mage / tank / rogue, each with a fixed class ability (Rift / Bastion / Shift)
   and three element subclasses. Nine subclasses total, nine supers, aspects and fragments,
   charged melees, grenades.
-- **Gear:** 18 weapons across class families whose reach, arc, attack speed, poise,
+- **Gear:** 19 weapons across class families whose reach, arc, attack speed, poise,
   weight and guard drive combat; class armor sets plus exotics whose defining perk is
   always attached; seven stats with a favoured tier per class driving cooldowns, movement,
   resistance and ability energy; rarity, power 1–60, seeded rolls, infusion, perks, and a
   loadout screen with compare/equip/infuse that works by keyboard, mouse and gamepad focus.
-- **Hub:** six NPCs with data-driven dialogue and proximity barks, a First Light
+- **Hubs:** six Bastion NPCs with data-driven dialogue and proximity barks, a First Light
   checklist that gates deployment, a vault with collections and free owned-weapon
-  transmog, a map surface, and a three-dummy training range with a live damage tally.
-- **Systems:** local save with migration, vendor, mission board, HUD, loadout, subclass
-  screen, pause/settings, procedural art, a real-renderer capture harness and a headless
-  verification gate.
+  transmog, a map surface, and a three-dummy training range with a live damage tally;
+  Glassfall adds a mission board, Tidewarden Yara, a waystone and the Tide Broker.
+- **Factions:** Glassfall standing (Stranded, Tidefriend, Stormsworn, Eye of the Storm) and
+  Tideglass Marks, earned from Glassfall activities and spent at the destination vendor.
+- **Systems:** local save with migration (schema 4), vendors, mission boards, HUD, loadout,
+  subclass screen, pause/settings, procedural art, a real-renderer capture harness and a
+  headless verification gate.
 - **Missing:** a packaged build (export templates are not installed on this machine), a
-  second destination, activity modifiers, 2- and 4-piece set bonuses, crafting/materials,
+  third destination, activity modifiers, 2- and 4-piece set bonuses, crafting/materials,
   targeted farming, questlines, alternate modes, element glyph coding, a VO/subtitle pass
   for barks, and any narrative beyond mission and hub text.
 
@@ -137,7 +143,7 @@ transmog is free and cosmetic only, available for any weapon the profile has own
 training range tallies direct player damage through `EventBus.player_damage_dealt`.
 
 **Remaining:** trainer questlines and dialogue variation by progression, vault loadout
-presets, a second map destination (blocked on increment 7), and a VO/subtitle pass.
+presets, and a VO/subtitle pass. The second map destination landed in increment 7.
 
 **Depends on:** 1. **Size:** M (delivered).
 
@@ -194,7 +200,7 @@ per-subclass identity pass so each plays differently beyond its super.
 **A detailed plan must decide:** the per-subclass identity matrix, balance targets, how many
 choices are simultaneous, what stays fixed (class ability stays fixed).
 
-## 7. Second destination and faction
+## 7. Second destination and faction — delivered
 
 **Intent:** a new place to fight and a new set of verbs to fight.
 
@@ -202,7 +208,24 @@ choices are simultaneous, what stays fixed (class ability stays fixed).
 archetypes with its own element emphasis, three missions, one boss with two phases, a new
 armor set and weapon family, destination vendor and reputation hook.
 
-**Depends on:** art pipeline decision, 3–5. **Size:** L.
+**Status:** shipped — Glassfall Outpost on the Stormbound coast, reached through the map or
+its waystone; three chained activities (Breakwater Landing, The Sunken Choir, Storm's Eye);
+five Stormbound archetypes plus the Hollow Tide boss, whose phase two summons Tidebound
+Marauders; a lightning-flavoured coast arena with tide pools and teal braziers; a Tideglass
+Mark currency and four-rank Glassfall standing track; a Tide Broker selling one four-piece
+coast set per class and the tank trident, gated by standing; schema 4 saves carrying marks,
+standing and cleared activities; and a destination-filtered map and mission board. Verified
+headless (426 checks) and in render frames.
+
+**Decisions:** the faction emphasises Lightning (Ice already counters it in the element
+matrix); reputation is earned, never spent; the first two activities have no boss so the
+runner completes on the final wave; direct mission starts still bypass the First Light gate
+for tests and harness, while map travel and boards enforce it.
+
+**Remaining:** faction-specific modifiers, a destination bounty rotation and faction
+questlines (increment 10).
+
+**Depends on:** art pipeline decision, 3–5. **Size:** L (delivered).
 
 **A detailed plan must decide:** biome identity and palette, faction combat verbs, boss
 phase design, how much art is generated vs hand-authored, whether a new element is implied.
@@ -284,11 +307,11 @@ urge to build destination three before the loop is deep.
 
 | Thing | Now | Ship target |
 | --- | --- | --- |
-| Destinations | 1 | 3 |
-| Activities/missions | 1 | 8–10 |
-| Bosses | 1 | 5 |
-| Enemy archetypes | 6 | 14–16 |
-| Weapons | 18 | 30–36 |
+| Destinations | 2 | 3 |
+| Activities/missions | 4 | 8–10 |
+| Bosses | 2 | 5 |
+| Enemy archetypes | 12 | 14–16 |
+| Weapons | 19 | 30–36 |
 | Subclasses | 9 | 9 (three elements, fixed) |
 | Aspects | 27 | 45 |
 | Fragments | 9 | 18 |

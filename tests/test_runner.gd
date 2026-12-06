@@ -25,6 +25,7 @@ func _ready() -> void:
 	await _test_focus_navigation()
 	await _test_screen_focus()
 	await _test_hub_increment()
+	await _test_glassfall()
 	_test_save()
 	_test_camera()
 	print("TESTS: %d checks, %d failures" % [checks, failures])
@@ -80,7 +81,7 @@ func _test_gear() -> void:
 	var exotic := GearDB.exotic_for("mage")
 	check(exotic != null and exotic.rarity == 4, "exotics roll at exotic rarity")
 	check(GearDB.weapons_for("tank", "primary").size() >= 3, "tank has three primary families")
-	check(GearDB.armor_for("mage").size() == 12, "three four-piece sets per mage")
+	check(GearDB.armor_for("mage").size() == 16, "four four-piece sets per mage")
 
 	var perk_profile := PlayerProfile.new()
 	perk_profile.class_id = "rogue"
@@ -362,7 +363,7 @@ func _test_gear_progression() -> void:
 			and weapon.poise > 0.0 and weapon.crit_mult > 1.0 and weapon.weight > 0.0 and weapon.element >= 0,
 			"%s carries combat stats" % weapon.id
 		)
-	check(normal_weapons == 15, "fifteen non-exotic weapons exist")
+	check(normal_weapons == 16, "sixteen non-exotic weapons exist")
 
 	# Class restrictions are enforced through the profile, not just the UI.
 	var mage := PlayerProfile.new()
@@ -986,6 +987,155 @@ func _find_button(node: Node, prefix: String) -> Button:
 		if button != null and button.visible and button.text.begins_with(prefix):
 			return button
 		var nested := _find_button(child, prefix)
+		if nested != null:
+			return nested
+	return null
+
+
+func _test_glassfall() -> void:
+	var previous_save_path := SaveSystem.save_path
+	var previous_profile := GameState.profile
+	var previous_location := GameState.location
+	SaveSystem.save_path = "user://test_glassfall.json"
+
+	# --- content ------------------------------------------------------------
+	check(ContentDB.all_destinations().size() == 2, "two destinations exist")
+	check(ContentDB.destination("glassfall").get("faction", "") == "Stormbound", "Glassfall belongs to the Stormbound")
+	check(ContentDB.missions_for_destination("emberfall").size() == 1, "the Bastion still posts one activity")
+	var missions := ContentDB.missions_for_destination("glassfall")
+	check(missions.size() == 3, "Glassfall posts three activities")
+	var by_id := {}
+	for mission in missions:
+		by_id[mission.id] = mission
+	check(by_id.has("breakwater") and by_id.has("sunken_choir") and by_id.has("storms_eye"), "the Glassfall arc is complete")
+	check(by_id["storms_eye"].boss_id == "hollow_tide", "Storm's Eye ends on the Hollow Tide")
+	check(by_id["sunken_choir"].requires_mission == "breakwater", "the choir follows the landing")
+	check(by_id["storms_eye"].requires_mission == "sunken_choir", "the storm follows the choir")
+	check(by_id["breakwater"].marks_reward > 0 and by_id["breakwater"].rep_reward > 0, "Glassfall activities pay Marks and standing")
+	var boss_def := ContentDB.get_enemy("hollow_tide")
+	check(boss_def != null and boss_def.is_boss and boss_def.summon_id == "tide_marauder", "the Hollow Tide is a two-phase boss")
+	check(ContentDB.get_enemy("drowned_choir").archetype == "elite", "the Drowned Choir is an elite")
+	var faction_enemies := 0
+	for enemy_id in ["tide_marauder", "salt_stalker", "reef_brute", "storm_herald", "drowned_choir"]:
+		if ContentDB.get_enemy(enemy_id) != null:
+			faction_enemies += 1
+	check(faction_enemies == 5, "the Stormbound field five archetypes")
+	check(GearDB.get_weapon("tidecallers_trident") != null and GearDB.get_weapon("tidecallers_trident").family == "trident", "the trident family exists")
+	check(GearDB.get_armor("mage_tidecaller_chest") != null, "the Tidecaller set exists")
+	check(GearDB.get_armor("tank_breakwater_helmet") != null, "the Breakwater set exists")
+	check(GearDB.get_armor("rogue_saltwalker_legs") != null, "the Saltwalker set exists")
+
+	# --- market and reputation ---------------------------------------------
+	var profile := PlayerProfile.new()
+	profile.class_id = "tank"
+	profile.subclass_id = "tank_lightning"
+	profile.ensure_valid()
+	GameState.profile = profile
+	GameState.location = "glassfall"
+	check(TideMarket.rank_for(0) == 0 and TideMarket.rank_name(0) == "Stranded", "standing starts at Stranded")
+	check(TideMarket.rank_for(150) == 1 and TideMarket.rank_name(150) == "Tidefriend", "150 standing is Tidefriend")
+	check(TideMarket.rank_for(400) == 2, "400 standing is Stormsworn")
+	check(TideMarket.next_rank_at(0) == 120, "the next rank threshold is exposed")
+	var offers := TideMarket.offers(profile)
+	check(offers.size() == 5, "a tank sees four set pieces and the trident")
+	check(TideMarket.buy(profile, "tank_breakwater_chest").begins_with("Requires"), "rank gates the set")
+	profile.reputation["glassfall"] = 150
+	profile.marks = 200
+	var items_before := profile.inventory.items.size()
+	check(TideMarket.buy(profile, "tank_breakwater_chest") == "", "standing and Marks buy a set piece")
+	check(profile.marks == 90, "Marks are spent")
+	check(profile.inventory.items.size() == items_before + 1, "the purchase enters the inventory")
+	check(TideMarket.buy(profile, "tidecallers_trident").begins_with("Requires"), "the trident waits for Stormsworn")
+	profile.reputation["glassfall"] = 500
+	profile.marks = 300
+	check(TideMarket.buy(profile, "tidecallers_trident") == "", "Stormsworn can buy the trident")
+	check(profile.inventory.owns_weapon("tidecallers_trident"), "the trident is owned")
+	check(TideMarket.buy(profile, "tidecallers_trident") == "Not enough Tideglass Marks", "a second trident needs Marks")
+
+	# --- mission gating and rewards -----------------------------------------
+	profile.reputation["glassfall"] = 0
+	profile.marks = 0
+	profile.completed_missions.clear()
+	for step in GameState.TUTORIAL_STEPS:
+		profile.tutorial[str(step["id"])] = true
+	check(GameState.mission_locked_reason(by_id["breakwater"]) == "", "the landing is open")
+	check(GameState.mission_locked_reason(by_id["sunken_choir"]).contains("Breakwater"), "the choir waits for the landing")
+	GameState.finish_mission("breakwater")
+	check(profile.marks == 40, "finishing pays Marks")
+	check(profile.reputation["glassfall"] == 60, "finishing pays standing")
+	check(GameState.mission_completed("breakwater"), "the clear is recorded")
+	check(GameState.mission_locked_reason(by_id["sunken_choir"]) == "", "clearing opens the next activity")
+	check(GameState.mission_locked_reason(by_id["storms_eye"]).contains("Sunken Choir"), "the storm still waits for the choir")
+
+	# --- persistence --------------------------------------------------------
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(profile.to_dict()))
+	var restored := PlayerProfile.from_dict(parsed)
+	check(restored.marks == 40, "save keeps Marks")
+	check(int(restored.reputation.get("glassfall", 0)) == 60, "save keeps standing")
+	check("breakwater" in restored.completed_missions, "save keeps cleared activities")
+	var migrated: Dictionary = SaveSystem._migrate({"class_id": "mage"}, 3)
+	check(migrated.has("marks") and migrated.has("reputation") and migrated.has("completed_missions"), "schema 3 -> 4 adds Glassfall fields")
+	var runner := MissionRunner.new()
+	add_child(runner)
+	runner.mission = by_id["breakwater"]
+	runner._spawn_boss()
+	check(runner.state == "complete" and runner.boss == null, "a bossless activity completes on its last wave")
+	runner.queue_free()
+
+	# --- board and vendor screens ------------------------------------------
+	profile.reputation["glassfall"] = 150
+	profile.marks = 200
+	var hud := HUD.new()
+	hud.setup(self, null)
+	add_child(hud)
+	await get_tree().process_frame
+	check(not hud.tutorial_panel.visible, "the First Light checklist is Bastion-only")
+	hud.open_screen("missions")
+	await get_tree().process_frame
+	var board := hud.screens.get("missions") as MissionSelectScreen
+	check(board != null and board.visible, "the outpost board mounts")
+	check(_find_label(board, "Breakwater Landing") != null, "the board lists the landing")
+	check(_find_label(board, "Cinder Vault") == null, "the outpost board does not list the Cinder Vault")
+	check(_find_button(board, "Deploy") != null, "the cleared landing is deployable")
+	check(_find_button(board, "Locked") != null, "the locked storm is shown")
+	hud.close_screen()
+	await get_tree().process_frame
+	hud.open_screen("tide_vendor")
+	await get_tree().process_frame
+	var vendor := hud.screens.get("tide_vendor") as TideVendorScreen
+	check(vendor != null and vendor.visible, "the tide broker mounts")
+	check(_find_label(vendor, "Tideglass Marks") != null, "the broker shows the currency")
+	check(_find_label(vendor, "Standing") != null, "the broker shows standing")
+	check(_find_button(vendor, "Buy") != null, "the broker sells to qualified players")
+	hud.close_screen()
+	await get_tree().process_frame
+	hud.open_screen("map")
+	await get_tree().process_frame
+	var map := hud.screens.get("map") as MapScreen
+	check(map != null and map.visible, "wayfinding mounts")
+	check(_find_label(map, "Emberfall Bastion") != null, "the map lists the Bastion")
+	check(_find_label(map, "Glassfall Outpost") != null, "the map lists Glassfall")
+	check(_find_label(map, "Activities · Glassfall Outpost") != null, "the map lists local activities")
+	check(_find_label(map, "Cinder Vault") == null, "the outpost map does not list the Cinder Vault")
+	check(_find_button(map, "Current location") != null, "the map marks the current destination")
+	check(_find_button(map, "Locked") != null, "the map shows the locked storm")
+	hud.close_screen()
+	await get_tree().process_frame
+
+	hud.queue_free()
+	await get_tree().process_frame
+	GameState.profile = previous_profile
+	GameState.location = previous_location
+	SaveSystem.save_path = previous_save_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_glassfall.json"))
+
+
+func _find_label(node: Node, prefix: String) -> Label:
+	for child in node.get_children():
+		var label := child as Label
+		if label != null and label.visible and label.text.begins_with(prefix):
+			return label
+		var nested := _find_label(child, prefix)
 		if nested != null:
 			return nested
 	return null
