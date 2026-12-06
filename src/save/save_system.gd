@@ -84,6 +84,13 @@ func _migrate(profile_data: Dictionary, from_version: int) -> Dictionary:
 			data["quest_claimed"] = false
 		if not data.has("transmog"):
 			data["transmog"] = {}
+	if from_version < 4:
+		if not data.has("marks"):
+			data["marks"] = 0
+		if not data.has("reputation"):
+			data["reputation"] = {"glassfall": 0}
+		if not data.has("completed_missions"):
+			data["completed_missions"] = []
 	return data
 
 

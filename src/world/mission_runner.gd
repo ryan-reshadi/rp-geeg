@@ -43,6 +43,9 @@ func _on_encounter_cleared(_encounter_id: String) -> void:
 
 
 func _spawn_boss() -> void:
+	if mission.boss_id == "":
+		_complete_mission()
+		return
 	state = "boss"
 	EventBus.objective_changed.emit("Defeat the %s" % mission.boss_name)
 	var definition := ContentDB.get_enemy(mission.boss_id)
@@ -58,8 +61,12 @@ func _spawn_boss() -> void:
 
 
 func _on_boss_died(_enemy: Enemy) -> void:
+	_complete_mission()
+
+
+func _complete_mission() -> void:
 	state = "complete"
-	EventBus.objective_changed.emit("Vault cleared")
+	EventBus.objective_changed.emit("%s cleared" % mission.display_name)
 	var rewards := Loot.roll_mission_reward(GameState.profile, mission)
 	for item in rewards:
 		if item != null and GameState.profile != null:
@@ -67,7 +74,8 @@ func _on_boss_died(_enemy: Enemy) -> void:
 			EventBus.loot_dropped.emit(item)
 	GameState.finish_mission(mission.id)
 	mission_finished.emit()
-	EventBus.notify.emit("Cinder Vault cleared — return to the Bastion")
+	var return_name := "Glassfall Outpost" if mission.destination_id == "glassfall" else "Bastion"
+	EventBus.notify.emit("%s cleared — return to the %s" % [mission.display_name, return_name])
 
 
 func remaining_enemies() -> int:

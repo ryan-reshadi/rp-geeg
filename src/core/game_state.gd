@@ -9,6 +9,8 @@ var mission_active := false
 var current_mission_id := ""
 var mission_progress := {}
 var runs_completed := 0
+## Runtime location, not persisted: the game always boots into the Bastion.
+var location := "emberfall"
 var _booted := false
 
 ## The first-run flow. Deployment from the board or map waits for all five steps.
@@ -128,6 +130,43 @@ func claim_tutorial_reward() -> bool:
 	return true
 
 
+func set_location(destination_id: String) -> void:
+	location = destination_id
+
+
+func reputation_for(faction: String) -> int:
+	if profile == null:
+		return 0
+	return int(profile.reputation.get(faction, 0))
+
+
+func add_reputation(amount: int, faction: String = "glassfall") -> void:
+	if profile == null or amount <= 0:
+		return
+	var before := TideMarket.rank_for(reputation_for(faction))
+	profile.reputation[faction] = reputation_for(faction) + amount
+	var after := TideMarket.rank_for(reputation_for(faction))
+	if after > before:
+		EventBus.notify.emit("Glassfall standing: %s" % TideMarket.rank_name(reputation_for(faction)))
+
+
+func mission_completed(mission_id: String) -> bool:
+	return profile != null and mission_id in profile.completed_missions
+
+
+## Empty when deployable, otherwise the sentence the board and map show.
+func mission_locked_reason(mission: MissionDef) -> String:
+	if mission == null:
+		return "Unknown activity"
+	if not tutorial_ready_to_deploy():
+		var left := tutorial_remaining()
+		return "Finish First Light first — %d step%s left" % [left, "" if left == 1 else "s"]
+	if mission.requires_mission != "" and not mission_completed(mission.requires_mission):
+		var required := ContentDB.get_mission(mission.requires_mission)
+		return "Clear %s first" % (required.display_name if required != null else mission.requires_mission)
+	return ""
+
+
 func add_xp(amount: int) -> void:
 	if profile == null or amount <= 0:
 		return
@@ -184,6 +223,11 @@ func finish_mission(mission_id: String) -> void:
 		return
 	add_xp(mission.xp_reward)
 	add_shards(mission.shard_reward)
+	if profile != null:
+		profile.marks += mission.marks_reward
+		add_reputation(mission.rep_reward, mission.destination_id)
+		if mission.id not in profile.completed_missions:
+			profile.completed_missions.append(mission.id)
 	EventBus.mission_completed.emit(mission_id)
 	SaveSystem.save_game()
 

@@ -37,6 +37,9 @@ const WEAPON_TABLE := [
 	{"id": "stormcage_mace", "name": "Stormcage Mace", "family": "mace", "class": "tank", "slot": "primary",
 		"damage": 22.0, "reach": 2.2, "arc": 85.0, "aps": 1.25, "poise": 40.0, "crit": 1.6, "guard": 60.0, "weight": 5.0,
 		"element": 2, "model": "mace", "flavor": "A cage with a handle. The cage is usually empty."},
+	{"id": "tidecallers_trident", "name": "Tidecaller's Trident", "family": "trident", "class": "tank", "slot": "primary",
+		"damage": 30.0, "reach": 3.8, "arc": 60.0, "aps": 1.05, "poise": 50.0, "crit": 1.6, "guard": 10.0, "weight": 6.0,
+		"element": 2, "model": "trident", "flavor": "Three points for the sea, one handle for the land."},
 	{"id": "tower_shield", "name": "Tower Shield", "family": "shield", "class": "tank", "slot": "secondary",
 		"damage": 28.0, "reach": 1.8, "arc": 60.0, "aps": 0.9, "poise": 50.0, "crit": 1.3, "guard": 90.0, "weight": 9.0,
 		"element": 0, "model": "shield", "flavor": "A door you can swing."},
@@ -93,6 +96,12 @@ const ARMOR_SETS := [
 		"stats": {"health": 8, "armor": 8, "mobility": 20, "recovery": 8, "discipline": 18, "strength": 10, "intellect": 14}},
 	{"id": "rogue_frostgarb", "name": "Frostgarb", 		"class": "rogue", "accent": "#a8e9ff",
 		"stats": {"health": 10, "armor": 8, "mobility": 20, "recovery": 16, "discipline": 8, "strength": 14, "intellect": 8}},
+	{"id": "mage_tidecaller", "name": "Tidecaller", 		"class": "mage", "accent": "#6fd6c6",
+		"stats": {"health": 12, "armor": 10, "mobility": 12, "recovery": 14, "discipline": 22, "strength": 4, "intellect": 18}},
+	{"id": "tank_breakwater", "name": "Breakwater", 		"class": "tank", "accent": "#6fd6c6",
+		"stats": {"health": 28, "armor": 26, "mobility": 6, "recovery": 8, "discipline": 12, "strength": 16, "intellect": 6}},
+	{"id": "rogue_saltwalker", "name": "Saltwalker", 		"class": "rogue", "accent": "#6fd6c6",
+		"stats": {"health": 10, "armor": 10, "mobility": 24, "recovery": 12, "discipline": 16, "strength": 12, "intellect": 8}},
 ]
 
 const PIECE_NAMES := {

@@ -10,6 +10,23 @@ var fragments := {}
 var enemies := {}
 var _missions := {}
 
+## Destinations the map and boards know about. Accent stays a hex string so the
+## table is pure data.
+const DESTINATIONS := {
+	"emberfall": {
+		"name": "Emberfall Bastion",
+		"tagline": "Hearth, trainers, vault and the road to the Cinder Vault.",
+		"accent": "#e0a94a",
+		"faction": "Bastion",
+	},
+	"glassfall": {
+		"name": "Glassfall Outpost",
+		"tagline": "A salt-bitten landing on the Stormbound coast. The tide is never quiet.",
+		"accent": "#6fd6c6",
+		"faction": "Stormbound",
+	},
+}
+
 
 func _ready() -> void:
 	_build_classes()
@@ -71,6 +88,23 @@ func all_missions() -> Array[MissionDef]:
 	var result: Array[MissionDef] = []
 	for mission in _missions.values():
 		result.append(mission)
+	return result
+
+
+func destination(destination_id: String) -> Dictionary:
+	return DESTINATIONS.get(destination_id, {})
+
+
+func all_destinations() -> Array[String]:
+	return ["emberfall", "glassfall"]
+
+
+func missions_for_destination(destination_id: String) -> Array[MissionDef]:
+	var result: Array[MissionDef] = []
+	for mission in _missions.values():
+		var definition := mission as MissionDef
+		if definition.destination_id == destination_id:
+			result.append(definition)
 	return result
 
 
@@ -380,6 +414,15 @@ func _build_enemies() -> void:
 	_add_enemy("elite_warden", "Glacier Warden", "elite", 430.0, 180.0, Elements.ICE, 30.0, Elements.ICE, 3.7, 2.8, 1.9, 90.0, 120, Color("#43536b"), Elements.color_of(Elements.ICE), 1.5, false, false)
 	_add_enemy("vault_warden", "Vault Warden", "boss", 2400.0, 420.0, Elements.LIGHTNING, 34.0, Elements.LIGHTNING, 4.0, 3.4, 1.5, 260.0, 900, Color("#6d5f8a"), Elements.color_of(Elements.LIGHTNING), 2.6, true, false)
 
+	# --- Glassfall: the Stormbound -----------------------------------------
+	_add_enemy("tide_marauder", "Tidebound Marauder", "grunt", 150.0, 0.0, Elements.NONE, 18.0, Elements.LIGHTNING, 4.6, 2.2, 1.4, 25.0, 30, Color("#3d5c66"), Color("#6fd6c6"), 1.0, false, false)
+	_add_enemy("salt_stalker", "Salt Stalker", "stalker", 110.0, 0.0, Elements.NONE, 20.0, Elements.ICE, 6.8, 2.0, 1.0, 14.0, 40, Color("#4a5f6a"), Elements.color_of(Elements.ICE), 0.94, false, false)
+	_add_enemy("reef_brute", "Reefbreaker", "brute", 340.0, 90.0, Elements.LIGHTNING, 30.0, Elements.LIGHTNING, 3.3, 2.9, 2.0, 70.0, 65, Color("#33525c"), Color("#6fd6c6"), 1.32, false, false)
+	_add_enemy("storm_herald", "Storm Herald", "caster", 130.0, 130.0, Elements.LIGHTNING, 24.0, Elements.LIGHTNING, 3.6, 14.0, 2.2, 12.0, 55, Color("#2f4c66"), Elements.color_of(Elements.LIGHTNING), 1.0, false, true)
+	_add_enemy("drowned_choir", "Drowned Choir", "elite", 520.0, 220.0, Elements.LIGHTNING, 34.0, Elements.LIGHTNING, 3.9, 2.8, 1.8, 100.0, 150, Color("#3b5a63"), Color("#9fe8dd"), 1.5, false, false)
+	_add_enemy("hollow_tide", "The Hollow Tide", "boss", 3000.0, 520.0, Elements.LIGHTNING, 40.0, Elements.LIGHTNING, 4.2, 3.6, 1.5, 300.0, 1200, Color("#2a4a55"), Color("#9fe8dd"), 2.7, true, false)
+	enemies["hollow_tide"].summon_id = "tide_marauder"
+
 
 func _add_enemy(
 	id: String,
@@ -455,4 +498,89 @@ func _build_missions() -> void:
 			"waves": [["stalker", "stalker", "seer"], ["elite_warden", "husk", "husk"]],
 		},
 	]
+	mission.destination_id = "emberfall"
 	_missions[mission.id] = mission
+
+	_missions["breakwater"] = _mission_from({
+		"id": "breakwater",
+		"display_name": "Breakwater Landing",
+		"description": "The Stormbound are dragging a reliquary out of the surf. Hit the landing before it reaches the tide line.",
+		"power": 18,
+		"xp_reward": 380,
+		"shard_reward": 160,
+		"marks_reward": 40,
+		"rep_reward": 60,
+		"destination_id": "glassfall",
+		"arena_radius": 24.0,
+		"accent": Elements.color_of(Elements.LIGHTNING),
+		"encounters": [
+			{"id": "surf_line", "name": "Surf Line", "objective": "Break the landing party",
+				"waves": [["tide_marauder", "tide_marauder", "salt_stalker"], ["tide_marauder", "storm_herald"]]},
+			{"id": "wreck_yard", "name": "Wreck Yard", "objective": "Clear the wreck yard",
+				"waves": [["salt_stalker", "salt_stalker", "reef_brute"], ["storm_herald", "tide_marauder"]]},
+		],
+	})
+	_missions["sunken_choir"] = _mission_from({
+		"id": "sunken_choir",
+		"display_name": "The Sunken Choir",
+		"description": "The Drowned Choir is still singing under the outpost. Go down and teach them a different note.",
+		"power": 24,
+		"xp_reward": 460,
+		"shard_reward": 200,
+		"marks_reward": 60,
+		"rep_reward": 90,
+		"destination_id": "glassfall",
+		"requires_mission": "breakwater",
+		"arena_radius": 25.0,
+		"accent": Elements.color_of(Elements.ICE),
+		"encounters": [
+			{"id": "choir_steps", "name": "Choir Steps", "objective": "Silence the choir steps",
+				"waves": [["tide_marauder", "salt_stalker", "salt_stalker"], ["storm_herald", "storm_herald", "tide_marauder"]]},
+			{"id": "drowned_nave", "name": "Drowned Nave", "objective": "Break the drowned nave",
+				"waves": [["reef_brute", "tide_marauder", "tide_marauder"], ["drowned_choir", "salt_stalker"]]},
+			{"id": "salt_altar", "name": "Salt Altar", "objective": "Clear the salt altar",
+				"waves": [["drowned_choir", "storm_herald", "tide_marauder"]]},
+		],
+	})
+	_missions["storms_eye"] = _mission_from({
+		"id": "storms_eye",
+		"display_name": "Storm's Eye",
+		"description": "The Hollow Tide has come ashore. End it before the storm decides the outpost belongs to the sea.",
+		"power": 30,
+		"xp_reward": 700,
+		"shard_reward": 280,
+		"marks_reward": 100,
+		"rep_reward": 150,
+		"destination_id": "glassfall",
+		"requires_mission": "sunken_choir",
+		"boss_id": "hollow_tide",
+		"boss_name": "Hollow Tide",
+		"arena_radius": 27.0,
+		"accent": Elements.color_of(Elements.LIGHTNING),
+		"encounters": [
+			{"id": "storm_break", "name": "Storm Break", "objective": "Hold the storm break",
+				"waves": [["tide_marauder", "salt_stalker", "storm_herald"], ["reef_brute", "tide_marauder", "salt_stalker"]]},
+			{"id": "tide_stair", "name": "Tide Stair", "objective": "Climb the tide stair",
+				"waves": [["drowned_choir", "storm_herald", "tide_marauder"], ["reef_brute", "salt_stalker", "storm_herald"]]},
+		],
+	})
+
+
+func _mission_from(data: Dictionary) -> MissionDef:
+	var mission := MissionDef.new()
+	mission.id = str(data["id"])
+	mission.display_name = str(data["display_name"])
+	mission.description = str(data["description"])
+	mission.power = int(data["power"])
+	mission.xp_reward = int(data.get("xp_reward", 250))
+	mission.shard_reward = int(data.get("shard_reward", 120))
+	mission.marks_reward = int(data.get("marks_reward", 0))
+	mission.rep_reward = int(data.get("rep_reward", 0))
+	mission.destination_id = str(data.get("destination_id", "emberfall"))
+	mission.requires_mission = str(data.get("requires_mission", ""))
+	mission.boss_id = str(data.get("boss_id", ""))
+	mission.boss_name = str(data.get("boss_name", ""))
+	mission.arena_radius = float(data.get("arena_radius", 22.0))
+	mission.accent = data.get("accent", Color("#ff6a3d"))
+	mission.encounters = data.get("encounters", [])
+	return mission

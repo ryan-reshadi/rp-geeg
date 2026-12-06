@@ -20,3 +20,5 @@ extends Resource
 @export var is_boss := false
 @export var ranged := false
 @export var projectile_speed := 14.0
+## Adds a two-phase boss summons in phase two.
+@export var summon_id := "husk"

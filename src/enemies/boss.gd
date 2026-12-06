@@ -38,7 +38,7 @@ func _enter_phase_two() -> void:
 	EventBus.camera_shake.emit(0.4)
 	VFX.shockwave(get_parent(), global_position, definition.accent_color, 9.0)
 	for index in range(3):
-		var add_def := ContentDB.get_enemy("husk")
+		var add_def := ContentDB.get_enemy(definition.summon_id)
 		if add_def == null:
 			continue
 		var add := Enemy.new()

@@ -4,7 +4,7 @@ extends RefCounted
 ## Everything the player owns and has chosen. Serialized by SaveSystem with a schema
 ## version so older saves migrate instead of being thrown away.
 
-const SCHEMA_VERSION := 3
+const SCHEMA_VERSION := 4
 
 var class_id := "mage"
 var subclass_id := "mage_fire"
@@ -18,6 +18,10 @@ var inventory := PlayerInventory.new()
 ## First-run checklist. Keys mirror GameState.TUTORIAL_STEPS.
 var tutorial := {"move": false, "melee": false, "ability": false, "super": false, "deploy": false}
 var quest_claimed := false
+## Glassfall's currency and per-faction standing.
+var marks := 0
+var reputation := {"glassfall": 0}
+var completed_missions: Array[String] = []
 ## Cosmetic weapon looks: slot -> weapon definition id. Free once the weapon is owned.
 var transmog := {}
 var settings := {
@@ -144,6 +148,9 @@ func to_dict() -> Dictionary:
 		"inventory": inventory.to_dict(),
 		"tutorial": tutorial,
 		"quest_claimed": quest_claimed,
+		"marks": marks,
+		"reputation": reputation,
+		"completed_missions": completed_missions,
 		"transmog": transmog,
 		"settings": settings,
 	}
@@ -168,6 +175,16 @@ static func from_dict(data: Dictionary) -> PlayerProfile:
 	for step in profile.tutorial.keys():
 		profile.tutorial[step] = bool(tutorial_data.get(step, false))
 	profile.quest_claimed = bool(data.get("quest_claimed", false))
+	profile.marks = maxi(int(data.get("marks", 0)), 0)
+	profile.reputation = {"glassfall": 0}
+	var reputation_data: Dictionary = data.get("reputation", {})
+	for faction in profile.reputation.keys():
+		profile.reputation[faction] = maxi(int(reputation_data.get(faction, 0)), 0)
+	profile.completed_missions.clear()
+	for mission_id in data.get("completed_missions", []):
+		var id := str(mission_id)
+		if ContentDB.get_mission(id) != null and id not in profile.completed_missions:
+			profile.completed_missions.append(id)
 	profile.transmog = {}
 	var transmog_data: Dictionary = data.get("transmog", {})
 	for slot in PlayerInventory.SLOTS:

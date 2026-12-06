@@ -15,3 +15,8 @@ extends Resource
 @export var boss_name := ""
 @export var arena_radius := 22.0
 @export var accent := Color("#ff6a3d")
+## Destination grouping used by the map, board and saves.
+@export var destination_id := "emberfall"
+@export var marks_reward := 0
+@export var rep_reward := 0
+@export var requires_mission := ""

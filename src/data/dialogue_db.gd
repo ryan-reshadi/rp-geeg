@@ -73,6 +73,20 @@ const CONVERSATIONS := {
 		"action_label": "Claim First Light",
 		"barks": ["The board opens when you are ready, not before.", "Five small things. Then the Vault."],
 	},
+	"tidewarden": {
+		"speaker": "Yara",
+		"role": "Tidewarden of Glassfall",
+		"accent": "#6fd6c6",
+		"lines": [
+			"The Bastion sends its regards and its problems. Glassfall takes both, but it charges for the second.",
+			"The Stormbound are not a nation. They are weather with opinions, and the tide brings them back every time.",
+			"Earn standing with us and the broker opens the good shelf. Marks first, trust second, trident last.",
+		],
+		"action_kind": "screen",
+		"action_value": "tide_vendor",
+		"action_label": "Open the Tide Broker",
+		"barks": ["The tide always comes back.", "Marks buy steel. Standing buys the shelf behind it."],
+	},
 	"wayfinder": {
 		"speaker": "Iona",
 		"role": "Wayfinder",

@@ -48,6 +48,11 @@ static func build(kind: String, accent: Color) -> Node3D:
 		"spear":
 			_add(root, _cylinder(0.03, 0.03, 1.55), Vector3(0, 0.05, 0), Vector3.ZERO, Palette.STONE_DARK)
 			_add(root, _cone(0.075, 0.28), Vector3(0, 0.9, 0), Vector3.ZERO, accent, 1.0)
+		"trident":
+			_add(root, _cylinder(0.035, 0.035, 1.6), Vector3(0, 0.05, 0), Vector3.ZERO, Palette.STONE_DARK)
+			_add(root, _box(Vector3(0.34, 0.04, 0.04)), Vector3(0, 0.86, 0), Vector3.ZERO, accent, 0.8)
+			for offset in [-0.15, 0.0, 0.15]:
+				_add(root, _cone(0.045, 0.26), Vector3(offset, 1.02, 0), Vector3.ZERO, accent, 1.2)
 		"knives":
 			for index in range(3):
 				_add(root, _box(Vector3(0.03, 0.22, 0.01)), Vector3(-0.09 + index * 0.09, 0.1, 0), Vector3(0, 0, 0.2), Palette.STEEL)
