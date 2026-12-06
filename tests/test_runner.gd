@@ -24,6 +24,7 @@ func _ready() -> void:
 	await _test_gear_in_combat()
 	await _test_focus_navigation()
 	await _test_screen_focus()
+	await _test_hub_increment()
 	_test_save()
 	_test_camera()
 	print("TESTS: %d checks, %d failures" % [checks, failures])
@@ -826,6 +827,168 @@ func _test_screen_focus() -> void:
 	await get_tree().process_frame
 	SaveSystem.save_path = previous_save_path
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_screen_focus.json"))
+
+
+func _test_hub_increment() -> void:
+	var previous_save_path := SaveSystem.save_path
+	var previous_profile := GameState.profile
+	SaveSystem.save_path = "user://test_hub_increment.json"
+	var profile := PlayerProfile.new()
+	profile.class_id = "mage"
+	profile.subclass_id = "mage_fire"
+	profile.ensure_valid()
+	GearDB.starter_loadout(profile)
+	GameState.profile = profile
+
+	# Dialogue data covers every trainer and service, with a real action each time.
+	for trainer in ["mage", "tank", "rogue"]:
+		var conversation := DialogueDB.get_conversation("%s_trainer" % trainer)
+		check(not conversation.is_empty(), "%s trainer has dialogue" % trainer)
+		check(conversation.get("lines", []).size() >= 2, "%s trainer says something" % trainer)
+		check(str(conversation.get("action_value", "")) == trainer, "%s trainer trains the class" % trainer)
+	check(DialogueDB.has_conversation("vault_keeper"), "the vault keeper has dialogue")
+	check(DialogueDB.has_conversation("quest_giver"), "the quest giver has dialogue")
+	check(DialogueDB.has_conversation("wayfinder"), "the wayfinder has dialogue")
+	check(DialogueDB.bark("mage_trainer", 0) != "", "NPCs have barks")
+
+	# The NPC node joins the interactable group and routes to its conversation.
+	var npc := Node3D.new()
+	npc.set_script(load("res://src/world/interactables/npc.gd"))
+	npc.set("conversation_id", "vault_keeper")
+	npc.set("display_name", "Orin")
+	npc.set("role", "Keeper of the Vault")
+	add_child(npc)
+	await get_tree().process_frame
+	check(npc.is_in_group("interactable"), "an NPC is interactable")
+	var requested := {"id": ""}
+	EventBus.dialogue_requested.connect(func(id: String) -> void: requested["id"] = id, CONNECT_ONE_SHOT)
+	npc.call("interact", null)
+	check(requested["id"] == "vault_keeper", "an NPC opens its conversation")
+
+	var hud := HUD.new()
+	hud.setup(self, null)
+	add_child(hud)
+	await get_tree().process_frame
+	check(hud.tutorial_panel.visible, "the hub shows the First Light checklist")
+
+	# The vault collects owned weapons and applies/clears a free cosmetic look.
+	hud.open_screen("vault")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var vault := hud.screens.get("vault") as VaultScreen
+	check(vault != null and vault.visible, "the vault screen mounts")
+	var vault_counts := vault._counts(profile)
+	check(vault_counts["weapons"] == 2 and vault_counts["armor"] == 4, "the vault counts starter gear")
+	var primary := profile.inventory.equipped_in("primary")
+	var primary_def: WeaponDef = null
+	if primary != null:
+		primary_def = primary.definition() as WeaponDef
+	if primary_def != null:
+		vault.call("_apply_look", primary_def)
+		await get_tree().process_frame
+		check(profile.transmog.get("primary", "") == primary_def.id, "a cosmetic look is stored")
+		check(profile.transmog_definition("primary") == primary_def, "an owned look resolves")
+		vault.call("_clear_look", "primary")
+		await get_tree().process_frame
+		check(not profile.transmog.has("primary"), "a cosmetic look can be cleared")
+	hud.close_screen()
+	await get_tree().process_frame
+
+	# Missions and the map both wait for the checklist.
+	hud.open_screen("missions")
+	await get_tree().process_frame
+	var locked_deploy := _find_button(hud.screens["missions"], "Locked")
+	check(locked_deploy != null and locked_deploy.disabled, "the mission board gates deployment")
+	hud.close_screen()
+	await get_tree().process_frame
+
+	hud.open_screen("map")
+	await get_tree().process_frame
+	var map := hud.screens.get("map") as MapScreen
+	check(map != null and map.visible, "the Bastion map mounts")
+	check(_find_button(map, "Locked") != null, "the map shows the locked Vault")
+	for step in ["move", "melee", "ability", "super"]:
+		GameState.mark_tutorial(step)
+	map.refresh()
+	await get_tree().process_frame
+	var map_deploy := _find_button(map, "Deploy")
+	check(map_deploy != null and not map_deploy.disabled, "the map unlocks after the checklist")
+	hud.close_screen()
+	await get_tree().process_frame
+
+	# Talking to a trainer changes class through the dialogue action.
+	hud.open_dialogue("tank_trainer")
+	await get_tree().process_frame
+	var dialogue := hud.screens.get("dialogue") as DialogueScreen
+	check(dialogue != null and dialogue.visible, "the dialogue screen mounts")
+	var first_line := dialogue._line.text
+	dialogue.call("_advance")
+	await get_tree().process_frame
+	check(dialogue._line.text != first_line, "dialogue advances a line")
+	dialogue.call("_advance")
+	await get_tree().process_frame
+	check(_find_button(dialogue, "Train as a Tank") != null, "the trainer offers the class action")
+	dialogue.call("_run_action")
+	await get_tree().process_frame
+	check(profile.class_id == "tank" and profile.subclass_id == "tank_fire", "training changes class")
+	check(hud.current_screen == "", "training closes the conversation")
+
+	# Completing the checklist unlocks the board and pays once.
+	GameState.mark_tutorial("deploy")
+	check(GameState.tutorial_complete(), "five steps complete First Light")
+	var shards_before := profile.shards
+	check(GameState.claim_tutorial_reward(), "the First Light reward is claimable")
+	check(profile.shards == shards_before + GameState.TUTORIAL_REWARD, "the reward pays shards")
+	check(not GameState.claim_tutorial_reward(), "the reward pays only once")
+	hud.open_screen("missions")
+	await get_tree().process_frame
+	var open_deploy := _find_button(hud.screens["missions"], "Deploy")
+	check(open_deploy != null and not open_deploy.disabled, "the board opens after First Light")
+	hud.close_screen()
+	await get_tree().process_frame
+	check(not hud.tutorial_panel.visible, "the checklist hides when complete")
+
+	# The training range tallies damage and resets through one path.
+	var range := TrainingRange.new()
+	range.reset_range()
+	range._on_player_damage(120.0)
+	range._on_player_damage(80.0)
+	check(is_equal_approx(range.total_damage, 200.0), "the training range tallies damage")
+	check(range.dps() >= 0.0, "the training range reports a DPS figure")
+	range.reset_range()
+	check(is_zero_approx(range.total_damage), "the tally resets")
+	range.free()
+
+	# New profile fields survive the save round trip and the schema-2 migration.
+	profile.tutorial["move"] = true
+	profile.quest_claimed = true
+	profile.transmog["primary"] = "emberwood_staff" if GearDB.get_weapon("emberwood_staff") != null else profile.transmog.get("primary", "")
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(profile.to_dict()))
+	var restored := PlayerProfile.from_dict(parsed)
+	check(bool(restored.tutorial.get("move", false)), "save keeps tutorial progress")
+	check(restored.quest_claimed, "save keeps the claimed reward")
+	check(str(restored.transmog.get("primary", "")) == str(profile.transmog.get("primary", "")), "save keeps transmog")
+	var migrated: Dictionary = SaveSystem._migrate({"class_id": "mage"}, 2)
+	check(migrated.has("tutorial") and migrated.has("transmog"), "schema 2 -> 3 migration adds hub fields")
+
+	hud.queue_free()
+	if is_instance_valid(npc):
+		npc.queue_free()
+	await get_tree().process_frame
+	GameState.profile = previous_profile
+	SaveSystem.save_path = previous_save_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_hub_increment.json"))
+
+
+func _find_button(node: Node, prefix: String) -> Button:
+	for child in node.get_children():
+		var button := child as Button
+		if button != null and button.visible and button.text.begins_with(prefix):
+			return button
+		var nested := _find_button(child, prefix)
+		if nested != null:
+			return nested
+	return null
 
 
 func _test_save() -> void:

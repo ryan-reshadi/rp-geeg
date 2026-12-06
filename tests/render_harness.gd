@@ -45,6 +45,12 @@ func _ready() -> void:
 	await _wait(0.4)
 	await _capture("02_hub_first_person")
 	_set_first_person(false)
+
+	# --- hub services ------------------------------------------------------
+	await _dialogue("mage_trainer", "02b_ui_dialogue")
+	await _screen("vault", "02c_ui_vault")
+	await _screen("map", "02d_ui_map")
+	await _training_range("02e_training_range")
 	if OS.get_cmdline_user_args().has("--hub-only"):
 		get_tree().quit(0)
 		return
@@ -139,6 +145,40 @@ func _push_ui(action: String) -> void:
 	release.action = action
 	release.pressed = false
 	get_viewport().push_input(release)
+
+
+func _dialogue(conversation_id: String, label: String) -> void:
+	hud.open_dialogue(conversation_id)
+	await _wait(0.4)
+	var screen := hud.screens.get("dialogue") as DialogueScreen
+	if screen != null:
+		var conversation := DialogueDB.get_conversation(conversation_id)
+		var lines: Array = conversation.get("lines", [])
+		for _index in range(maxi(lines.size() - 1, 0)):
+			screen.call("_advance")
+		await _wait(0.3)
+	await _capture(label)
+	hud.close_screen()
+	await _wait(0.15)
+
+
+func _training_range(label: String) -> void:
+	# First person keeps the camera out of the vendor stall behind the approach.
+	_set_first_person(true)
+	player.global_position = Vector3(9.0, 1.6, 8.8)
+	player.velocity = Vector3.ZERO
+	player.yaw = PI
+	player.pitch = -0.05
+	player.rotation.y = player.yaw
+	player.camera_rig.set_pitch(player.pitch)
+	await _wait(0.8)
+	await _capture(label)
+	player.global_position = Vector3(0, 1.6, 10)
+	player.velocity = Vector3.ZERO
+	player.yaw = 0.0
+	player.rotation.y = 0.0
+	_set_first_person(false)
+	await _wait(0.2)
 
 
 func _screen_scrolled(screen_name: String, label: String, offset: int) -> void:
