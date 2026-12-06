@@ -21,6 +21,7 @@ func _build() -> void:
 	actions.add_child(UIKit.button("Loadout  ·  I", _open_inventory))
 	actions.add_child(UIKit.button("Subclass  ·  K", _open_subclass))
 	actions.add_child(UIKit.button("Mission board  ·  M", _open_missions))
+	actions.add_child(UIKit.button("Map", _open_map))
 	actions.add_child(UIKit.button("Save now", _save_now))
 	actions.add_child(UIKit.button("Return to Bastion", _return_to_hub))
 
@@ -71,6 +72,11 @@ func _build() -> void:
 
 	body.add_child(UIKit.spacer(6))
 	body.add_child(UIKit.button("Close  ·  Esc", close))
+
+
+func _open_map() -> void:
+	if hud != null:
+		hud.open_screen("map")
 
 
 func refresh() -> void:
