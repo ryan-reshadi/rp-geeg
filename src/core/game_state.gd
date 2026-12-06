@@ -11,6 +11,16 @@ var mission_progress := {}
 var runs_completed := 0
 var _booted := false
 
+## The first-run flow. Deployment from the board or map waits for all five steps.
+const TUTORIAL_STEPS := [
+	{"id": "move", "text": "Walk 10 m"},
+	{"id": "melee", "text": "Land a melee hit"},
+	{"id": "ability", "text": "Use a grenade or class ability"},
+	{"id": "super", "text": "Cast your super"},
+	{"id": "deploy", "text": "Deploy on Cinder Vault"},
+]
+const TUTORIAL_REWARD := 150
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -51,6 +61,71 @@ func set_ui_open(open: bool) -> void:
 
 func toggle_ui(state: bool) -> void:
 	set_ui_open(state)
+
+
+func mark_tutorial(step: String) -> void:
+	if profile == null or not profile.tutorial.has(step) or bool(profile.tutorial.get(step, false)):
+		return
+	profile.tutorial[step] = true
+	EventBus.tutorial_changed.emit(step)
+	# Saving is left to deployment, mission end and the pause menu so gameplay
+	# checkpoints never write the profile mid-combat.
+
+
+## Deployment unlocks after the four in-hub steps; the deploy step itself is the first launch.
+func tutorial_ready_to_deploy() -> bool:
+	if profile == null:
+		return false
+	for step in TUTORIAL_STEPS:
+		if str(step["id"]) == "deploy":
+			continue
+		if not bool(profile.tutorial.get(str(step["id"]), false)):
+			return false
+	return true
+
+
+func tutorial_complete() -> bool:
+	if profile == null:
+		return false
+	for step in TUTORIAL_STEPS:
+		if not bool(profile.tutorial.get(str(step["id"]), false)):
+			return false
+	return true
+
+
+func tutorial_remaining() -> int:
+	if profile == null:
+		return TUTORIAL_STEPS.size()
+	var remaining := 0
+	for step in TUTORIAL_STEPS:
+		if not bool(profile.tutorial.get(str(step["id"]), false)):
+			remaining += 1
+	return remaining
+
+
+## One path for trainers and tests; the class always lands on its fire subclass.
+func set_class(new_class_id: String) -> bool:
+	if profile == null or ContentDB.get_class_def(new_class_id) == null:
+		return false
+	if profile.class_id == new_class_id:
+		return true
+	profile.class_id = new_class_id
+	profile.subclass_id = new_class_id + "_fire"
+	profile.ensure_valid()
+	SaveSystem.save_game()
+	EventBus.player_stats_changed.emit()
+	return true
+
+
+func claim_tutorial_reward() -> bool:
+	if profile == null or profile.quest_claimed or not tutorial_complete():
+		return false
+	profile.quest_claimed = true
+	add_shards(TUTORIAL_REWARD)
+	SaveSystem.save_game()
+	EventBus.player_stats_changed.emit()
+	EventBus.notify.emit("First Light claimed — %d Ember Shards" % TUTORIAL_REWARD)
+	return true
 
 
 func add_xp(amount: int) -> void:

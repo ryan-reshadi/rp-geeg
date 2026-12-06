@@ -29,6 +29,8 @@ var damage_flash: ColorRect
 var level_label: Label
 var power_label: Label
 var loot_label: Label
+var tutorial_panel: PanelContainer
+var tutorial_list: VBoxContainer
 
 var _root: Control
 var _ability_row: HBoxContainer
@@ -175,6 +177,25 @@ func _build() -> void:
 	loot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	stats_box.add_child(loot_label)
 
+	# --- First Light checklist (top left, hub only) --------------------------
+	tutorial_panel = PanelContainer.new()
+	tutorial_panel.add_theme_stylebox_override(
+		"panel", UIKit.panel_style(Color(0.03, 0.02, 0.05, 0.8), UIKit.ACCENT, 1, 8, 12)
+	)
+	tutorial_panel.position = Vector2(28, 96)
+	tutorial_panel.custom_minimum_size = Vector2(340, 0)
+	tutorial_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(tutorial_panel)
+	var tutorial_margin := MarginContainer.new()
+	tutorial_margin.add_theme_constant_override("margin_left", 12)
+	tutorial_margin.add_theme_constant_override("margin_right", 12)
+	tutorial_margin.add_theme_constant_override("margin_top", 10)
+	tutorial_margin.add_theme_constant_override("margin_bottom", 10)
+	tutorial_panel.add_child(tutorial_margin)
+	tutorial_list = VBoxContainer.new()
+	tutorial_list.add_theme_constant_override("separation", 3)
+	tutorial_margin.add_child(tutorial_list)
+
 	# --- Crosshair ----------------------------------------------------------
 	crosshair = UIKit.label("+", 22, Color(1, 1, 1, 0.55))
 	crosshair.anchor_left = 0.5
@@ -220,6 +241,9 @@ func _build() -> void:
 	screens["pause"] = _mount_screen(PauseScreen.new())
 	screens["missions"] = _mount_screen(MissionSelectScreen.new())
 	screens["vendor"] = _mount_screen(VendorScreen.new())
+	screens["dialogue"] = _mount_screen(DialogueScreen.new())
+	screens["vault"] = _mount_screen(VaultScreen.new())
+	screens["map"] = _mount_screen(MapScreen.new())
 
 
 func _mount_screen(screen: UIScreen) -> UIScreen:
@@ -243,6 +267,8 @@ func _connect_signals() -> void:
 	EventBus.player_respawned.connect(_on_player_respawned)
 	EventBus.player_stats_changed.connect(_refresh_static)
 	EventBus.screen_requested.connect(open_screen)
+	EventBus.dialogue_requested.connect(open_dialogue)
+	EventBus.tutorial_changed.connect(_on_tutorial_changed)
 	EventBus.mission_completed.connect(_on_mission_completed)
 
 
@@ -256,6 +282,7 @@ func _refresh_static() -> void:
 	if player != null:
 		health_label.text = "%d / %d" % [roundi(player.health.current), roundi(player.health.max_health)]
 		health_bar.value = player.health.fraction() * 100.0
+	refresh_tutorial()
 
 
 func _resolve_player() -> Player:
@@ -267,6 +294,47 @@ func _resolve_player() -> Player:
 func set_mission(mission_def: MissionDef) -> void:
 	mission = mission_def
 	boss_panel.visible = false
+	refresh_tutorial()
+
+
+func refresh_tutorial() -> void:
+	if tutorial_panel == null or tutorial_list == null:
+		return
+	var profile := GameState.profile
+	var complete := GameState.tutorial_complete()
+	tutorial_panel.visible = mission == null and profile != null and not complete
+	if not tutorial_panel.visible:
+		return
+	UIKit.clear(tutorial_list)
+	tutorial_list.add_child(UIKit.label("First Light", 14, UIKit.ACCENT))
+	for step in GameState.TUTORIAL_STEPS:
+		var done := bool(profile.tutorial.get(str(step["id"]), false))
+		tutorial_list.add_child(UIKit.label(
+			"%s %s" % ["✓" if done else "•", step["text"]],
+			12,
+			UIKit.ACCENT if done else UIKit.MUTED
+		))
+	tutorial_list.add_child(UIKit.muted(
+		"The board is open. Deploy to finish First Light." if GameState.tutorial_ready_to_deploy()
+		else "Mara waits by the board. It opens when the list is done.",
+		11
+	))
+
+
+func open_dialogue(conversation_id: String) -> void:
+	var screen := screens.get("dialogue") as DialogueScreen
+	if screen == null or not DialogueDB.has_conversation(conversation_id):
+		return
+	screen.start(conversation_id)
+	open_screen("dialogue")
+
+
+func _on_tutorial_changed(step: String) -> void:
+	refresh_tutorial()
+	for entry in GameState.TUTORIAL_STEPS:
+		if str(entry["id"]) == step:
+			_toast("First Light: %s" % entry["text"], UIKit.ACCENT)
+			return
 
 
 func _on_health_changed(current: float, maximum: float, shield: float, shield_element: int) -> void:

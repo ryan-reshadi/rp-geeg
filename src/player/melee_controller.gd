@@ -150,6 +150,7 @@ func _strike() -> void:
 				Elements.color_of(element), info.crit
 			)
 	if total > 0.0:
+		GameState.mark_tutorial("melee")
 		EventBus.hit_landed.emit(center, _heavy)
 		player.add_super(minf(total * 0.06, 6.0))
 		player.effects.on_damage_dealt(total)

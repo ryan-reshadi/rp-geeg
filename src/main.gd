@@ -60,7 +60,7 @@ func show_hub() -> void:
 		hud.set_mission(null)
 		if hud.current_screen != "":
 			hud.close_screen()
-	EventBus.objective_changed.emit("Emberfall Bastion — E at the board, or M for missions")
+	EventBus.objective_changed.emit("Emberfall Bastion — E to talk or use the board · M for missions")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -78,6 +78,8 @@ func start_mission(mission_id: String) -> void:
 	player.health.setup(player.stats.max_health())
 	player.refresh_stats()
 	GameState.start_mission(mission_id)
+	GameState.mark_tutorial("deploy")
+	SaveSystem.save_game()
 
 	runner = MissionRunner.new()
 	runner.name = "MissionRunner"
@@ -91,6 +93,14 @@ func start_mission(mission_id: String) -> void:
 			hud.close_screen()
 	EventBus.notify.emit("Deployed: %s" % mission.display_name)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func reset_training_range() -> void:
+	if level_root == null:
+		return
+	var training := level_root.find_child("TrainingRange", true, false) as TrainingRange
+	if training != null:
+		training.reset_range()
 
 
 func _on_mission_finished() -> void:

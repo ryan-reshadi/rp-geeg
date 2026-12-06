@@ -37,4 +37,8 @@ signal loot_dropped(item)
 signal notify(text: String)
 
 signal screen_requested(screen: String)
+signal dialogue_requested(conversation_id: String)
 signal ui_state_changed(open: bool)
+
+signal tutorial_changed(step: String)
+signal player_damage_dealt(amount: float)

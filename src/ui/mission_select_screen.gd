@@ -5,6 +5,19 @@ extends UIScreen
 
 
 func _build() -> void:
+	_populate()
+
+
+func refresh() -> void:
+	if body == null:
+		return
+	UIKit.clear(body)
+	_populate()
+	if visible:
+		focus_default()
+
+
+func _populate() -> void:
 	body.add_child(UIKit.title("Mission board"))
 	body.add_child(UIKit.muted("Power matters. Gear below the mission's power level will feel soft; bring your best."))
 	var list := VBoxContainer.new()
@@ -29,14 +42,16 @@ func _build() -> void:
 				mission.encounters.size(), mission.boss_name, mission.xp_reward, mission.shard_reward
 			]
 		))
-		var deploy := UIKit.button("Deploy")
+		var unlocked := GameState.tutorial_ready_to_deploy()
+		if not unlocked:
+			column.add_child(UIKit.muted(
+				"Locked until First Light is complete — %d steps left." % GameState.tutorial_remaining()
+			))
+		var deploy := UIKit.button("Deploy" if unlocked else "Locked · First Light")
+		deploy.disabled = not unlocked
 		deploy.pressed.connect(_deploy.bind(mission.id))
 		column.add_child(deploy)
 	body.add_child(UIKit.button("Close  ·  Esc", close))
-
-
-func refresh() -> void:
-	pass
 
 
 func _deploy(mission_id: String) -> void:

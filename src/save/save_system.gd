@@ -77,6 +77,13 @@ func _migrate(profile_data: Dictionary, from_version: int) -> Dictionary:
 		if not inventory.has("equipped"):
 			inventory["equipped"] = {}
 		data["inventory"] = inventory
+	if from_version < 3:
+		if not data.has("tutorial"):
+			data["tutorial"] = {"move": false, "melee": false, "ability": false, "super": false, "deploy": false}
+		if not data.has("quest_claimed"):
+			data["quest_claimed"] = false
+		if not data.has("transmog"):
+			data["transmog"] = {}
 	return data
 
 

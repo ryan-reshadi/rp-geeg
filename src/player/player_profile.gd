@@ -4,7 +4,7 @@ extends RefCounted
 ## Everything the player owns and has chosen. Serialized by SaveSystem with a schema
 ## version so older saves migrate instead of being thrown away.
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 
 var class_id := "mage"
 var subclass_id := "mage_fire"
@@ -15,6 +15,11 @@ var xp := 0
 var shards := 250
 var power_hint := 1
 var inventory := PlayerInventory.new()
+## First-run checklist. Keys mirror GameState.TUTORIAL_STEPS.
+var tutorial := {"move": false, "melee": false, "ability": false, "super": false, "deploy": false}
+var quest_claimed := false
+## Cosmetic weapon looks: slot -> weapon definition id. Free once the weapon is owned.
+var transmog := {}
 var settings := {
 	"fov": 82.0,
 	"mouse_sensitivity": 0.0022,
@@ -60,6 +65,17 @@ func power_level() -> float:
 	return inventory.power_level()
 
 
+## The weapon definition whose look is worn in a slot, or null when the real weapon shows.
+func transmog_definition(slot: String) -> WeaponDef:
+	var def_id := str(transmog.get(slot, ""))
+	if def_id == "":
+		return null
+	var definition := GearDB.get_weapon(def_id)
+	if definition == null or not inventory.owns_weapon(def_id):
+		return null
+	return definition
+
+
 func xp_to_next() -> int:
 	return 120 + level * 90
 
@@ -91,6 +107,9 @@ func ensure_valid() -> void:
 		for fragment in ContentDB.fragments_for_element(subclass.element):
 			fragment_ids.append(fragment.id)
 		fragments = _sanitize(fragments, fragment_ids, 2)
+	for slot in transmog.keys():
+		if transmog_definition(slot) == null:
+			transmog.erase(slot)
 	# Gear from another class cannot stay equipped after a class swap.
 	for slot in PlayerInventory.SLOTS:
 		var item := inventory.equipped_in(slot)
@@ -123,6 +142,9 @@ func to_dict() -> Dictionary:
 		"xp": xp,
 		"shards": shards,
 		"inventory": inventory.to_dict(),
+		"tutorial": tutorial,
+		"quest_claimed": quest_claimed,
+		"transmog": transmog,
 		"settings": settings,
 	}
 
@@ -142,6 +164,16 @@ static func from_dict(data: Dictionary) -> PlayerProfile:
 	profile.xp = maxi(int(data.get("xp", 0)), 0)
 	profile.shards = maxi(int(data.get("shards", 250)), 0)
 	profile.inventory = PlayerInventory.from_dict(data.get("inventory", {}))
+	var tutorial_data: Dictionary = data.get("tutorial", {})
+	for step in profile.tutorial.keys():
+		profile.tutorial[step] = bool(tutorial_data.get(step, false))
+	profile.quest_claimed = bool(data.get("quest_claimed", false))
+	profile.transmog = {}
+	var transmog_data: Dictionary = data.get("transmog", {})
+	for slot in PlayerInventory.SLOTS:
+		var def_id := str(transmog_data.get(slot, ""))
+		if def_id != "" and GearDB.get_weapon(def_id) != null:
+			profile.transmog[slot] = def_id
 	var loaded_settings: Dictionary = data.get("settings", {})
 	for key in loaded_settings.keys():
 		if profile.settings.has(key):

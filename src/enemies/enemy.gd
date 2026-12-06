@@ -21,6 +21,8 @@ var body_scale := 1.0
 var body_mesh: Node3D
 var shield_mesh: MeshInstance3D
 var spawn_position := Vector3.ZERO
+## Training dummies award no XP and drop no loot.
+var training := false
 
 var _flash := 0.0
 var _dead_handled := false
@@ -293,6 +295,8 @@ func take_damage(info: DamageInfo) -> float:
 	var dealt := health.apply(info)
 	if dealt <= 0.0:
 		return 0.0
+	if info.source != null and is_instance_valid(info.source) and info.source.is_in_group("player"):
+		EventBus.player_damage_dealt.emit(dealt)
 	_flash = 0.14
 	poise -= info.poise
 	if poise <= 0.0 and not definition.is_boss:
@@ -334,6 +338,10 @@ func _on_died() -> void:
 		return
 	_dead_handled = true
 	VFX.burst(get_parent(), global_position + Vector3(0, 1.0, 0), Elements.color_of(definition.element), 2.0)
+	if training:
+		died.emit(self)
+		queue_free()
+		return
 	var drop := Loot.roll_enemy_drop(GameState.profile, definition)
 	if drop != null and GameState.profile != null:
 		GameState.profile.inventory.add(drop)

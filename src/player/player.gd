@@ -60,6 +60,8 @@ var last_hit_heavy := false
 var torso_mesh_instance: MeshInstance3D = null
 var shoulders_mesh: MeshInstance3D = null
 var fp_pivot: Node3D = null
+var _walked := 0.0
+var _last_walk_position := Vector3.INF
 
 
 func _ready() -> void:
@@ -247,12 +249,16 @@ func rebuild_weapon_mesh() -> void:
 	var definition := item.definition() as WeaponDef
 	if definition == null:
 		return
+	var cosmetic := profile.transmog_definition("primary")
+	var model_kind := definition.model_kind if cosmetic == null else cosmetic.model_kind
 	var element := definition.element
+	if cosmetic != null and cosmetic.element != Elements.NONE:
+		element = cosmetic.element
 	if element == Elements.NONE and subclass != null:
 		element = subclass.element
-	weapon_pivot.add_child(WeaponMesh.build(definition.model_kind, Elements.color_of(element)))
+	weapon_pivot.add_child(WeaponMesh.build(model_kind, Elements.color_of(element)))
 	if fp_pivot != null:
-		fp_pivot.add_child(WeaponMesh.build(definition.model_kind, Elements.color_of(element)))
+		fp_pivot.add_child(WeaponMesh.build(model_kind, Elements.color_of(element)))
 
 
 func _apply_view_visibility() -> void:
@@ -455,8 +461,26 @@ func _physics_process(delta: float) -> void:
 	_apply_movement(delta)
 	move_and_slide()
 	_post_move(delta)
+	_track_tutorial_movement()
 	_update_camera(delta)
 	_passive_regen(delta)
+
+
+## First-run movement step: ten metres actually walked, not a spawn teleport.
+func _track_tutorial_movement() -> void:
+	if GameState.profile == null or bool(GameState.profile.tutorial.get("move", false)):
+		return
+	if _last_walk_position == Vector3.INF:
+		_last_walk_position = global_position
+		return
+	var step := global_position - _last_walk_position
+	step.y = 0.0
+	_last_walk_position = global_position
+	if not is_alive() or Vector2(velocity.x, velocity.z).length() < 2.0:
+		return
+	_walked += step.length()
+	if _walked >= 10.0:
+		GameState.mark_tutorial("move")
 
 
 func _tick_timers(delta: float) -> void:

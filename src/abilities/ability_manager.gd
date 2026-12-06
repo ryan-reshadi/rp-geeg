@@ -63,6 +63,7 @@ func use_grenade() -> void:
 	cooldowns["grenade"] = total
 	totals["grenade"] = total
 	EventBus.ability_used.emit("grenade", total)
+	GameState.mark_tutorial("ability")
 
 	var grenade := Grenade.new()
 	grenade.element = subclass.element
@@ -85,6 +86,7 @@ func use_charged_melee() -> void:
 	cooldowns["melee"] = total
 	totals["melee"] = total
 	EventBus.ability_used.emit("melee", total)
+	GameState.mark_tutorial("ability")
 
 	var damage := subclass.melee_damage * player.stats.weapon_damage_mult()
 	var center := player.global_position + Vector3(0, 1.0, 0)
@@ -120,6 +122,7 @@ func use_class_ability() -> void:
 	cooldowns["class"] = total
 	totals["class"] = total
 	EventBus.ability_used.emit("class", total)
+	GameState.mark_tutorial("ability")
 	EventBus.notify.emit(class_def.class_ability_name)
 
 	match class_def.class_ability_id:
@@ -167,6 +170,7 @@ func use_super() -> void:
 	active_super = super_node
 	# Each super announces itself in _on_activate; announcing here doubled the toast.
 	super_node.activate(player)
+	GameState.mark_tutorial("super")
 
 
 # --- secondary weapon ----------------------------------------------------------

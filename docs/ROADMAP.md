@@ -1,8 +1,8 @@
 # Elemental Melee RPG — long-term content roadmap
 
-Status: increment 1 (shipping spine) and the weapons-and-gear progression layer (1b) are
-built. Everything after them is planning only: no further increment is approved until a
-detailed plan for it is written and accepted.
+Status: increment 1 (shipping spine), the weapons-and-gear progression layer (1b) and the
+Bastion services and onboarding pass (2) are built. Everything after them is planning
+only: no further increment is approved until a detailed plan for it is written and accepted.
 
 This is the coarse map of what comes after the vertical slice. It exists so that any single
 segment can be turned into a detailed, buildable plan later without re-deciding the shape of
@@ -21,13 +21,16 @@ the game. One increment = one detailed plan.
   always attached; seven stats with a favoured tier per class driving cooldowns, movement,
   resistance and ability energy; rarity, power 1–60, seeded rolls, infusion, perks, and a
   loadout screen with compare/equip/infuse that works by keyboard, mouse and gamepad focus.
+- **Hub:** six NPCs with data-driven dialogue and proximity barks, a First Light
+  checklist that gates deployment, a vault with collections and free owned-weapon
+  transmog, a map surface, and a three-dummy training range with a live damage tally.
 - **Systems:** local save with migration, vendor, mission board, HUD, loadout, subclass
   screen, pause/settings, procedural art, a real-renderer capture harness and a headless
   verification gate.
 - **Missing:** a packaged build (export templates are not installed on this machine), a
   second destination, activity modifiers, 2- and 4-piece set bonuses, crafting/materials,
-  targeted farming, set bonuses, questlines, alternate modes, element glyph coding, a
-  subtitle channel (there are no voiced barks yet), and any narrative beyond mission text.
+  targeted farming, questlines, alternate modes, element glyph coding, a VO/subtitle pass
+  for barks, and any narrative beyond mission and hub text.
 
 ## How to use this document
 
@@ -116,19 +119,27 @@ farming (increment 5), and exotic weapon acquisition sources.
 
 **Depends on:** 1. **Size:** M (delivered before 2 at the user's direction).
 
-## 2. Bastion as a place — services and onboarding
+## 2. Bastion as a place — delivered
 
 **Intent:** turn the hub from a room with two interactables into a home base and teach the
 game without a wall of text.
 
-**Content/systems:** class trainers with dialogue, vault/kiosk (collections, transmog),
-training range that reports damage, map/fast travel, quest board that gates missions, a
-short first-run flow (move → melee → ability → super → deploy), NPC barks.
+**Status:** shipped — six NPCs (three class trainers, Mara the quest giver, Orin the vault
+keeper, Iona the wayfinder) with conversation data in `DialogueDB`, proximity barks and a
+focus-navigable dialogue screen; a First Light checklist (walk, melee, ability, super,
+deploy) shown in the HUD that gates the mission board and the map; the vault's collections
+and free owned-weapon transmog; a Bastion map; and a three-dummy training range with a
+live damage/DPS tally that `E` resets. Verified headless (366 checks) and in render frames.
 
-**Depends on:** 1 for audio/dialogue presentation. **Size:** M.
+**Decisions:** dialogue is a static text table plus one optional action (no VO); the
+tutorial is mandatory to deploy but direct mission starts (tests, harness) bypass it;
+transmog is free and cosmetic only, available for any weapon the profile has owned; the
+training range tallies direct player damage through `EventBus.player_damage_dealt`.
 
-**A detailed plan must decide:** NPC roster and voice, dialogue data format, how much
-tutorial is mandatory, whether transmog is free or earned.
+**Remaining:** trainer questlines and dialogue variation by progression, vault loadout
+presets, a second map destination (blocked on increment 7), and a VO/subtitle pass.
+
+**Depends on:** 1. **Size:** M (delivered).
 
 ## 3. Activity framework — modifiers, tiers, medals
 

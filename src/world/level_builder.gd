@@ -126,14 +126,25 @@ static func build_hub(parent: Node3D, _main: Node) -> void:
 	solid_box(parent, Vector3(9.3, 1.55, 4.8), Vector3(0.1, 3.1, 0.1), Palette.STEEL, false)
 	_add_interactable(parent, Vector3(7.5, 0, 5.2), "Vendor")
 
-	# Training dummy-ish prop and crates.
-	solid_box(parent, Vector3(-8.0, 0.8, 4.0), Vector3(1.0, 1.6, 1.0), Palette.BONE)
-	solid_box(parent, Vector3(-9.6, 0.4, 5.4), Vector3(1.0, 0.8, 1.0), Palette.STONE)
-	solid_box(parent, Vector3(-9.4, 0.4, 3.0), Vector3(0.9, 0.8, 0.9), Palette.STONE)
+	# Crates, tucked into the south-west corner so the trainers have clear floor.
+	solid_box(parent, Vector3(-13.1, 0.8, 7.2), Vector3(1.0, 1.6, 1.0), Palette.BONE)
+	solid_box(parent, Vector3(-13.4, 0.4, 8.6), Vector3(1.0, 0.8, 1.0), Palette.STONE)
+	solid_box(parent, Vector3(-12.5, 0.4, 9.8), Vector3(0.9, 0.8, 0.9), Palette.STONE)
 	# Hanging banner: a pole with a crossbar and cloth, not a floating lamp.
 	solid_box(parent, Vector3(0.2, 2.2, 5.6), Vector3(0.16, 4.4, 0.16), Palette.STEEL, false)
 	solid_box(parent, Vector3(0.2, 4.3, 5.6), Vector3(1.7, 0.12, 0.12), Palette.STEEL, false)
 	solid_box(parent, Vector3(0.2, 3.2, 5.53), Vector3(1.2, 2.0, 0.05), Palette.EMBER, false, 0.8)
+
+	# The Bastion's people. Positions keep clear of the pillars and the player spawn.
+	_add_npc(parent, Vector3(-5.0, 0, -6.2), "quest_giver", "Mara", "Keeper of the First Light", Color("#ffb070"))
+	_add_npc(parent, Vector3(-8.9, 0, 2.4), "mage_trainer", "Sable", "Riftwarden · Mage", Color("#c9a0ff"))
+	_add_npc(parent, Vector3(-8.2, 0, -2.0), "tank_trainer", "Brann", "Bulwark · Tank", Color("#ffd479"))
+	_add_npc(parent, Vector3(-9.8, 0, 4.2), "rogue_trainer", "Vess", "Duelist · Rogue", Color("#8fe3ff"))
+	_add_npc(parent, Vector3(11.2, 0, -3.2), "vault_keeper", "Orin", "Keeper of the Vault", Color("#9fe0c0"))
+	_add_npc(parent, Vector3(3.8, 0, 7.0), "wayfinder", "Iona", "Wayfinder", Color("#7fd0ff"))
+
+	# Training range: three dummies and a live tally, behind the spawn point.
+	_add_training_range(parent, Vector3(9, 0, 12.3))
 
 
 
@@ -232,6 +243,34 @@ static func _brazier(parent: Node3D, position: Vector3, color: Color) -> void:
 	light.shadow_enabled = false
 	parent.add_child(light)
 	light.global_position = position + Vector3(0, 0.8, 0)
+
+
+static func _add_npc(
+	parent: Node3D,
+	position: Vector3,
+	conversation_id: String,
+	display_name: String,
+	role: String,
+	accent: Color
+) -> void:
+	var node := Node3D.new()
+	node.name = display_name
+	node.set_script(load("res://src/world/interactables/npc.gd"))
+	node.set("conversation_id", conversation_id)
+	node.set("display_name", display_name)
+	node.set("role", role)
+	node.set("accent", accent)
+	parent.add_child(node)
+	node.global_position = position
+	node.look_at(Vector3(0, node.global_position.y, 0), Vector3.UP)
+
+
+static func _add_training_range(parent: Node3D, position: Vector3) -> void:
+	var node := Node3D.new()
+	node.name = "TrainingRange"
+	node.set_script(load("res://src/world/training_range.gd"))
+	parent.add_child(node)
+	node.global_position = position
 
 
 static func _add_interactable(parent: Node3D, position: Vector3, kind: String) -> void:

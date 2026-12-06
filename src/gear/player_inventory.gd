@@ -38,6 +38,13 @@ func equipped_in(slot: String) -> ItemInstance:
 	return equipped.get(slot, null) as ItemInstance
 
 
+func owns_weapon(def_id: String) -> bool:
+	for item in items:
+		if item.kind == "weapon" and item.def_id == def_id:
+			return true
+	return false
+
+
 ## Slot bookkeeping only; class rules live in PlayerProfile.equip_item.
 func equip(item: ItemInstance) -> bool:
 	if item == null:
