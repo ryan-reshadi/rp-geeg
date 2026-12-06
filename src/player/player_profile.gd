@@ -208,7 +208,7 @@ static func from_dict(data: Dictionary) -> PlayerProfile:
 
 
 static func sanitize_name(value: String) -> String:
-	var cleaned := value.strip_edges()
+	var cleaned := value.strip_edges().left(20).strip_edges()
 	if cleaned == "":
 		return "Wanderer"
-	return cleaned.left(20)
+	return cleaned

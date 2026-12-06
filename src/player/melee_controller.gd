@@ -224,6 +224,7 @@ func _strike() -> void:
 		"damage": base,
 		"targets": targets.size(),
 		"heavy": _heavy,
+		"step": float(_move.get("step", 0.0)),
 		"swing": float(_move.get("windup", 0.0)) * _swing_scale(),
 		"impact": impact_seconds(_heavy),
 	}

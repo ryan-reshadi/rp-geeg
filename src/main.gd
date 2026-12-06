@@ -27,6 +27,7 @@ func _ready() -> void:
 	hud.setup(self, player)
 
 	EventBus.enemy_died.connect(_on_enemy_died)
+	EventBus.tutorial_changed.connect(_on_tutorial_changed)
 
 	if GameState.profile != null:
 		GameState.profile.ensure_valid()
@@ -47,7 +48,19 @@ func begin_game() -> void:
 			player.health.setup(player.stats.max_health())
 		player.melee.refresh_weapon()
 		player.rebuild_weapon_mesh()
+	_charge_first_light_super()
 	show_hub()
+
+
+## First Light's super step is a cast, not a wait: the gauge is full whenever the
+## step is open, so the player never has to farm it in the Bastion.
+func _charge_first_light_super() -> void:
+	if player != null and GameState.tutorial_super_pending():
+		player.fill_super()
+
+
+func _on_tutorial_changed(_step: String) -> void:
+	_charge_first_light_super()
 
 
 func get_player() -> Player:
@@ -74,6 +87,7 @@ func show_hub() -> void:
 		player.velocity = Vector3.ZERO
 		player.is_dead = false
 		player.refresh_stats()
+	_charge_first_light_super()
 	if hud != null:
 		hud.set_mission(null)
 		if hud.current_screen != "":

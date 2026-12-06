@@ -144,6 +144,12 @@ func _build_creation() -> void:
 	for class_def in ContentDB.all_classes():
 		var button := UIKit.button(_class_button_text(class_def))
 		button.add_theme_color_override("font_color", class_def.accent)
+		# Each class card carries its own sigil, not just the selected one's.
+		var sigil_path := "res://assets/ui/sigil_%s.jpg" % class_def.id
+		if ResourceLoader.exists(sigil_path):
+			button.icon = load(sigil_path) as Texture2D
+			button.add_theme_constant_override("icon_max_width", 120)
+			button.custom_minimum_size = Vector2(0, 64)
 		button.pressed.connect(_pick_class.bind(class_def.id))
 		left.add_child(button)
 		_class_buttons[class_def.id] = button

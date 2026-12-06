@@ -694,6 +694,15 @@ func add_super(amount: float) -> void:
 		EventBus.notify.emit("Super ready")
 
 
+## Fill the gauge outright. First Light uses this so its super step never waits.
+func fill_super() -> void:
+	if super_meter >= 100.0:
+		return
+	super_meter = 100.0
+	EventBus.super_gained.emit(super_meter)
+	EventBus.notify.emit("Super ready")
+
+
 func spend_super() -> bool:
 	if super_meter < 100.0:
 		return false

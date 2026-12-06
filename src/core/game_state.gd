@@ -99,6 +99,14 @@ func mark_tutorial(step: String) -> void:
 	# checkpoints never write the profile mid-combat.
 
 
+## First Light hands out a full super gauge, so its super step never waits on the
+## meter. Any pending super step counts, even before the earlier steps are done.
+func tutorial_super_pending() -> bool:
+	if profile == null:
+		return false
+	return not bool(profile.tutorial.get("super", false))
+
+
 ## Deployment unlocks after the four in-hub steps; the deploy step itself is the first launch.
 func tutorial_ready_to_deploy() -> bool:
 	if profile == null:

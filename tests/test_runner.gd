@@ -14,6 +14,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_test_content()
 	await _test_character_creation()
+	await _test_v4_migration()
+	await _test_start_boot()
 	_test_movesets()
 	_test_gear()
 	_test_stats()
@@ -90,6 +92,10 @@ func _test_character_creation() -> void:
 	GearDB.full_loadout(full)
 	check(full.inventory.equipped_items().size() == 6, "the full test kit still fills six slots")
 
+	var untouched := GameState.profile
+	check(not GameState.new_character("Nope", "necromancer"), "character creation rejects an unknown class")
+	check(GameState.profile == untouched, "a rejected class leaves the journey untouched")
+
 	check(GameState.new_character("  Vale  ", "rogue"), "character creation accepts a name and class")
 	var profile := GameState.profile
 	check(profile.character_name == "Vale", "character creation trims the name")
@@ -104,9 +110,12 @@ func _test_character_creation() -> void:
 	for step in profile.tutorial.keys():
 		clean_tutorial = clean_tutorial and not bool(profile.tutorial[step])
 	check(clean_tutorial, "a new character starts with a clean First Light list")
+	check(GameState.tutorial_super_pending(), "First Light opens its super step as castable")
 
 	check(GameState.new_character("   ", "mage"), "a blank name is accepted")
 	check(GameState.profile.character_name == "Wanderer", "a blank name falls back to Wanderer")
+	check(PlayerProfile.sanitize_name("1234567890123456789012345") == "12345678901234567890", "names cap at 20 characters")
+	check(PlayerProfile.sanitize_name("   Vale   ") == "Vale", "names are trimmed")
 	check(GameState.set_class("tank"), "a created character can change class")
 	primary = GameState.profile.inventory.equipped_in("primary")
 	check(primary != null and primary.def_id == "recruits_greatsword", "a class change grants the new class's basic weapon")
@@ -132,23 +141,113 @@ func _test_character_creation() -> void:
 	hud.setup(self, null)
 	add_child(hud)
 	await get_tree().process_frame
+	GameState.profile.character_name = "Old Journey"
+	GameState.profile.level = 5
+	GameState.profile.settings["mouse_sensitivity"] = 0.0042
+	GameState.profile.settings["bindings"] = {"jump": {"type": "key", "index": KEY_Z}}
 	hud.open_screen("start")
 	await get_tree().process_frame
 	var start := hud.screens.get("start") as StartScreen
 	check(start != null and start.visible, "the start screen mounts")
 	if start != null:
 		check(_find_button(start, "New Character") != null, "the title offers a new character")
-		check(_find_button(start, "Continue") != null, "the title offers continue when a save exists")
+		check(_find_button(start, "Quit") != null, "the title offers quit")
+		var continue_button := _find_button(start, "Continue")
+		check(continue_button != null, "the title offers continue when a save exists")
+		check(
+			continue_button != null and continue_button.text.contains("Old Journey")
+			and continue_button.text.contains("Level 5") and continue_button.text.contains("Tank"),
+			"continue names the character, level and class"
+		)
+
+		# A first boot writes a default profile but must not advertise Continue.
+		SaveSystem.loaded_existing = false
+		start.refresh()
+		await get_tree().process_frame
+		check(_find_button(start, "Continue") == null, "a first boot does not advertise Continue")
+		check(_find_button(start, "New Character") != null, "a first boot still offers a new character")
+		SaveSystem.loaded_existing = true
+		start.refresh()
+		await get_tree().process_frame
+
 		start.show_creation()
 		await get_tree().process_frame
 		check(start.name_input() != null, "the creator has a name field")
+		check(start.name_input().max_length == 20, "the name field caps at 20 characters")
+		check(_find_button(start, "Begin") != null, "the creator offers Begin")
+		check(_find_button(start, "Back") != null, "the creator offers Back")
 		check(
 			_find_button(start, "Mage") != null and _find_button(start, "Tank") != null and _find_button(start, "Rogue") != null,
 			"the creator lists all three classes"
 		)
-		check(_find_label(start, "Starting weapon") != null, "the creator previews the starting weapon")
-		start.show_title()
+		var sigils := true
+		for class_def in ContentDB.all_classes():
+			var card := _find_button(start, class_def.display_name)
+			sigils = sigils and card != null and card.icon != null
+		check(sigils, "each class card shows its sigil")
+		start._pick_class("tank")
 		await get_tree().process_frame
+		check(
+			_find_label_containing(start, ContentDB.get_class_def("tank").role) != null,
+			"the detail pane lists the class role"
+		)
+		check(_find_label_containing(start, "Class ability") != null, "the detail pane lists the class ability")
+		check(_find_label_containing(start, "Movement") != null, "the detail pane lists the movement profile")
+		check(_find_label_containing(start, "Health") != null, "the detail pane lists base health, speed and jumps")
+		check(_find_label_containing(start, "Favoured weapons") != null, "the detail pane lists the weapon families")
+		check(_find_label_containing(start, "Starting weapon") != null, "the detail pane previews the starting weapon")
+		check(_find_label_containing(start, "Recruit's Greatsword") != null, "the preview names the class's basic weapon")
+
+		# Esc goes back to the title and never leaves the screen.
+		var cancel := InputEventAction.new()
+		cancel.action = "ui_cancel"
+		cancel.pressed = true
+		start._input(cancel)
+		await get_tree().process_frame
+		check(start.page == "title" and start.visible, "Esc returns to the title page")
+		start._input(cancel)
+		await get_tree().process_frame
+		check(start.page == "title" and start.visible, "Esc on the title stays on the start screen")
+
+		# Begin asks for a second click before erasing an existing journey.
+		start.show_creation()
+		await get_tree().process_frame
+		start.name_input().text = "  Audit Hero  "
+		start._begin()
+		await get_tree().process_frame
+		check(GameState.profile.character_name == "Old Journey", "the first click does not erase the journey")
+		check(_find_button(start, "Click again to erase current journey") != null, "Begin asks for a confirming click")
+		start._begin()
+		await get_tree().process_frame
+		check(GameState.profile.character_name == "Audit Hero", "the confirming click creates the named character")
+		check(GameState.profile.level == 1, "the confirming click resets progression")
+		check(
+			str(GameState.profile.settings.get("bindings", {}).get("jump", {}).get("index", 0)) == str(KEY_Z),
+			"character creation keeps the player's key bindings"
+		)
+		check(
+			is_equal_approx(float(GameState.profile.settings.get("mouse_sensitivity", 0.0)), 0.0042),
+			"character creation keeps settings"
+		)
+		check(GameState.profile.inventory.items.size() == 1, "a created character owns one basic weapon")
+		hud._refresh_static()
+		check(
+			hud.level_label.text.begins_with("Audit Hero") and hud.level_label.text.contains("Level 1"),
+			"the HUD shows the character name and level"
+		)
+
+		hud.open_screen("start")
+		await get_tree().process_frame
+		var pause_event := InputEventAction.new()
+		pause_event.action = "pause"
+		pause_event.pressed = true
+		hud._input(pause_event)
+		check(hud.current_screen == "start", "pause is suppressed while the start screen is open")
+		var inventory_event := InputEventAction.new()
+		inventory_event.action = "inventory"
+		inventory_event.pressed = true
+		hud._input(inventory_event)
+		check(hud.current_screen == "start", "inventory is suppressed while the start screen is open")
 	hud.close_screen()
 	await get_tree().process_frame
 	hud.queue_free()
@@ -158,6 +257,134 @@ func _test_character_creation() -> void:
 	GameState.profile = previous_profile
 	GameState.location = previous_location
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_character_creation.json"))
+
+
+## A real schema-4 file loads, loses its gear stash and keeps everything earned.
+func _test_v4_migration() -> void:
+	var previous_profile := GameState.profile
+	var previous_save_path := SaveSystem.save_path
+	var previous_loaded := SaveSystem.loaded_existing
+	SaveSystem.save_path = "user://test_v4_migration.json"
+	var corrupt := FileAccess.open(SaveSystem.save_path, FileAccess.WRITE)
+	if corrupt != null:
+		corrupt.store_string("{ not a profile")
+		corrupt.close()
+		check(not SaveSystem.load_game(), "a corrupt save does not load")
+		check(not SaveSystem.loaded_existing, "a corrupt save does not advertise Continue")
+	var legacy := PlayerProfile.new()
+	legacy.character_name = "Old Guard"
+	legacy.class_id = "tank"
+	legacy.subclass_id = "tank_ice"
+	legacy.ensure_valid()
+	GearDB.full_loadout(legacy)
+	legacy.level = 9
+	legacy.xp = 640
+	legacy.shards = 812
+	legacy.marks = 27
+	legacy.reputation["glassfall"] = 430
+	legacy.completed_missions = ["cinder_vault", "storms_eye"]
+	legacy.settings["mouse_sensitivity"] = 0.004
+	var payload := {"version": 4, "profile": legacy.to_dict()}
+	payload["profile"]["schema"] = 4
+	var file := FileAccess.open(SaveSystem.save_path, FileAccess.WRITE)
+	check(file != null, "a schema-4 save can be written")
+	if file != null:
+		file.store_string(JSON.stringify(payload))
+		file.close()
+		check(SaveSystem.load_game(), "a schema-4 save loads")
+		var migrated := GameState.profile
+		check(migrated.inventory.items.size() == 1, "the migrated journey owns exactly one item")
+		var primary := migrated.inventory.equipped_in("primary")
+		check(
+			primary != null and primary.def_id == "recruits_greatsword",
+			"the migrated journey holds its class's basic weapon"
+		)
+		var empty := true
+		for slot in ["secondary", "helmet", "chest", "arms", "legs"]:
+			empty = empty and migrated.inventory.equipped_in(slot) == null
+		check(empty, "the migrated journey's other slots are empty")
+		check(migrated.level == 9 and migrated.xp == 640, "migration keeps level and XP")
+		check(migrated.shards == 812, "migration keeps shards")
+		check(migrated.marks == 27, "migration keeps Marks")
+		check(GameState.reputation_for("glassfall") == 430, "migration keeps Glassfall standing")
+		check(
+			migrated.completed_missions.size() == 2
+			and "cinder_vault" in migrated.completed_missions
+			and "storms_eye" in migrated.completed_missions,
+			"migration keeps cleared activities"
+		)
+		check(
+			is_equal_approx(float(migrated.settings.get("mouse_sensitivity", 0.0)), 0.004),
+			"migration keeps settings"
+		)
+		var rewritten = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.save_path))
+		check(int(rewritten.get("version", 0)) == PlayerProfile.SCHEMA_VERSION, "the migrated save is rewritten at schema 5")
+		check(
+			int(rewritten.get("profile", {}).get("schema", 0)) == PlayerProfile.SCHEMA_VERSION,
+			"the rewritten profile carries schema 5"
+		)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveSystem.save_path))
+	SaveSystem.save_path = previous_save_path
+	SaveSystem.loaded_existing = previous_loaded
+	GameState.profile = previous_profile
+
+
+## Boot-time proof: the game opens on the title, not the hub, and begin_game enters it.
+func _test_start_boot() -> void:
+	var previous_profile := GameState.profile
+	var previous_loaded := SaveSystem.loaded_existing
+	var profile := PlayerProfile.new()
+	profile.character_name = "Boot Check"
+	profile.class_id = "rogue"
+	profile.subclass_id = "rogue_fire"
+	profile.ensure_valid()
+	GearDB.beginner_loadout(profile)
+	GameState.profile = profile
+	SaveSystem.loaded_existing = false
+
+	var main_scene := load("res://scenes/main.tscn") as PackedScene
+	check(main_scene != null, "the main scene loads")
+	if main_scene != null:
+		var main: Variant = main_scene.instantiate()
+		add_child(main)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var hud: HUD = main.hud
+		check(hud != null and hud.current_screen == "start", "the game boots into the start screen")
+		check(main.level_root.get_child_count() == 0, "the hub is not built behind the title")
+		check(
+			hud != null and hud.level_label.text.begins_with("Boot Check") and hud.level_label.text.contains("Level 1"),
+			"the HUD shows the character name and level"
+		)
+		var start: StartScreen = null
+		if hud != null:
+			start = hud.screens.get("start") as StartScreen
+		check(start == null or _find_button(start, "Continue") == null, "a first boot offers no Continue on the title")
+		var pause_event := InputEventAction.new()
+		pause_event.action = "pause"
+		pause_event.pressed = true
+		if hud != null:
+			hud._input(pause_event)
+		check(hud != null and hud.current_screen == "start", "pause is suppressed on the boot title")
+
+		var player: Player = main.player
+		if player != null:
+			player.health.setup(player.stats.max_health())
+			player.health.current = 1.0
+		main.begin_game()
+		await get_tree().process_frame
+		check(hud != null and hud.current_screen == "", "begin_game closes the start screen")
+		check(GameState.location == "emberfall", "begin_game enters the Bastion")
+		check(not GameState.mission_active, "begin_game does not start a mission")
+		check(main.level_root.get_child_count() > 10, "begin_game builds the hub")
+		check(
+			player != null and player.stats != null and is_equal_approx(player.health.current, player.stats.max_health()),
+			"begin_game heals to the new profile's maximum"
+		)
+		main.queue_free()
+		await get_tree().process_frame
+	SaveSystem.loaded_existing = previous_loaded
+	GameState.profile = previous_profile
 
 
 func _test_movesets() -> void:
@@ -189,6 +416,16 @@ func _test_movesets() -> void:
 	for family in families:
 		opening_names[str(AttackMoveset.light_chain(family)[0]["name"])] = true
 	check(opening_names.size() == families.size(), "every family opens with a distinct move")
+	for kind in AttackMoveset.KINDS:
+		var used := false
+		for family in families:
+			var chain := AttackMoveset.chain_for(family)
+			for move in chain["light"]:
+				used = used or str(move["kind"]) == kind
+			used = used or str(chain["heavy"]["kind"]) == kind
+		check(used, "a family uses the %s hit shape" % kind)
+	check(_has_mouse_binding("attack_light", MOUSE_BUTTON_LEFT), "left click is bound to the light chain")
+	check(_has_mouse_binding("attack_heavy", MOUSE_BUTTON_RIGHT), "right click is bound to the heavy attack")
 
 
 func _valid_move(move: Dictionary) -> bool:
@@ -376,6 +613,12 @@ func _test_supers() -> void:
 	add_child(player)
 	await get_tree().physics_frame
 	check(player.stats != null and player.health.max_health > 0.0, "player builds with stats")
+	# First Light hands out a full gauge so its super step is a cast, not a wait.
+	check(is_zero_approx(player.super_meter), "a new player starts with an empty super gauge")
+	player.fill_super()
+	check(is_equal_approx(player.super_meter, 100.0), "the First Light grant fills the super gauge outright")
+	check(player.spend_super(), "a granted super is castable immediately")
+	check(is_zero_approx(player.super_meter), "casting spends the granted gauge")
 	check(player.camera_rig != null and player.camera_rig.camera != null, "camera rig exists")
 
 	for subclass_id in ContentDB.subclasses.keys():
@@ -874,6 +1117,19 @@ func _test_melee_shapes() -> void:
 	player.melee.cancel()
 	await _wait_physics(2)
 
+	# Right click resolves the family heavy, not another light step.
+	var heavy_wait := maxi(int(round(player.melee.swing_duration(true) * 60.0)) - 3, 2)
+	player.melee.try_attack(true)
+	await _wait_physics(heavy_wait + 8)
+	check(bool(player.melee.last_strike.get("heavy", false)), "right click resolves the heavy attack")
+	check(
+		str(player.melee.last_strike.get("kind", "")) == str(AttackMoveset.chain_for("trident")["heavy"]["kind"]),
+		"the heavy uses the family's finisher"
+	)
+	check(float(player.melee.last_strike.get("step", 0.0)) > 0.0, "the chain carries a step-in")
+	player.melee.cancel()
+	await _wait_physics(2)
+
 	player.melee.try_attack(false)
 	check(player.melee.try_attack(false), "a click during the windup is buffered")
 	await _wait_physics(70)
@@ -1124,6 +1380,7 @@ func _test_hub_increment() -> void:
 	check(_find_button(map, "Locked") != null, "the map shows the locked Vault")
 	for step in ["move", "melee", "ability", "super"]:
 		GameState.mark_tutorial(step)
+	check(not GameState.tutorial_super_pending(), "casting the super closes the free gauge")
 	map.refresh()
 	await get_tree().process_frame
 	var map_deploy := _find_button(map, "Deploy")
@@ -1353,6 +1610,24 @@ func _find_label(node: Node, prefix: String) -> Label:
 		if nested != null:
 			return nested
 	return null
+
+
+func _find_label_containing(node: Node, text: String) -> Label:
+	for child in node.get_children():
+		var label := child as Label
+		if label != null and label.visible and label.text.contains(text):
+			return label
+		var nested := _find_label_containing(child, text)
+		if nested != null:
+			return nested
+	return null
+
+
+func _has_mouse_binding(action: String, button: int) -> bool:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == button:
+			return true
+	return false
 
 
 func _test_save() -> void:
